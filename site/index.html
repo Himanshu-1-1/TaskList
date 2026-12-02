@@ -54,7 +54,6 @@ a{color:#9FD8FF}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px max(3vw,12px)}
 .tools input[type=search],.tools select{min-height:40px;padding:0 12px;border-radius:12px;font-size:15px;color:var(--ink);border:1px solid var(--line);background:rgba(255,255,255,.08)}
 .tools input[type=search]{width:min(280px,100%)}
-.tools select option{color:#0C1230}
 .tools input::placeholder{color:var(--mute)}
 .seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .seg button{min-height:40px;padding:0 14px;border:0;background:rgba(255,255,255,.04);cursor:pointer;font-weight:600;color:var(--mute)}
@@ -129,7 +128,6 @@ dialog::backdrop{background:rgba(6,9,28,.55);-webkit-backdrop-filter:blur(4px);b
 .dlg h3{margin:0;font-size:19px;font-weight:700}
 .dlg label{display:grid;gap:4px;font-size:12.5px;color:var(--mute)}
 .dlg input,.dlg select,.dlg textarea{min-height:40px;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.08);font-size:15px;color:var(--ink);width:100%}
-.dlg select option{color:#0C1230}
 .dlg textarea{min-height:90px;resize:vertical}
 .dlg textarea.title{min-height:56px;font-size:18px;font-weight:700}
 .cols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px}
@@ -172,6 +170,8 @@ dialog::backdrop{background:rgba(6,9,28,.55);-webkit-backdrop-filter:blur(4px);b
 .locked .top>:not(.mark),.locked .tools{visibility:hidden}
 .saving{opacity:.7}
 [hidden]{display:none!important}
+select option,select optgroup{background:#141B44;color:#F2F4FB}
+select option:checked{background:#2B6FD4;color:#fff}
 </style>
 </head>
 <body class="locked">
