@@ -190,12 +190,23 @@ body.noside .sidenav{display:none}
 .stsel{min-height:28px;padding:0 6px;border-radius:7px;font-size:12.5px;font-weight:600;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);color:var(--ink);max-width:150px}
 .stsel[data-cat=doing]{background:rgba(58,172,240,.22);border-color:rgba(58,172,240,.5)}
 .stsel[data-cat=done]{background:rgba(123,224,166,.2);border-color:rgba(123,224,166,.45)}
-dialog.pane{position:fixed;inset:76px 10px 10px auto;margin:0;width:min(520px,calc(100vw - 20px));max-height:none;height:auto;overflow-y:auto;z-index:7;border-radius:16px;background:#101742}
-dialog.pane .cols{grid-template-columns:1fr}
-dialog.pane .cols>.side:last-child{order:-1;grid-template-columns:1fr 1fr;gap:8px 10px}
-dialog.pane .cols>.side:last-child>.small,dialog.pane .cols>.side:last-child>.two{grid-column:1/-1}
+dialog.pane{--pw:min(520px,calc(100vw - 20px));position:fixed;inset:76px 10px 10px auto;margin:0;width:var(--pw);max-height:none;height:auto;overflow-y:auto;z-index:7;border-radius:16px;background:#101742}
 dialog.pane .acts{position:sticky;bottom:-20px;background:#101742;padding:10px 0;margin-bottom:-10px}
-@media(min-width:1180px){body.paneopen .shell{padding-right:544px}}
+@media(max-width:1179px){
+ dialog.pane .cols{grid-template-columns:1fr}
+ dialog.pane .cols>.side:last-child{order:-1;grid-template-columns:1fr 1fr;gap:8px 10px}
+ dialog.pane .cols>.side:last-child>.small,dialog.pane .cols>.side:last-child>.two{grid-column:1/-1}
+}
+@media(min-width:1180px){
+ dialog.pane{--pw:clamp(560px,56vw,1040px)}
+ body.paneopen .shell{padding-right:calc(clamp(560px,56vw,1040px) + 20px)}
+ body.paneopen .sidenav{display:none}
+ dialog.pane .cols{grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:22px}
+ dialog.pane .cols>.side:last-child{position:sticky;top:0;padding:14px;border-radius:14px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03)}
+}
+.subbar{height:6px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}
+.subbar b{display:block;height:100%;background:#7BE0A6}
+.row.dn .k,.row.dn .linky{text-decoration:line-through;color:var(--mute)}
 .grid tr.sel{background:rgba(58,172,240,.16);box-shadow:inset 3px 0 0 var(--bright)}
 .cardx.sel{border-color:var(--bright)}
 dialog#newDlg{width:min(720px,94vw)}
@@ -619,7 +630,7 @@ async function openItem(id){
   const it=items.get(id);if(!it)return;
   if(editing?.id&&editing.id!==id&&isDirty()){toast(`Save or cancel your changes to ${editing.key} first.`);return}
   viewed=[id,...viewed.filter(x=>x!==id)].slice(0,50);try{localStorage.setItem("tl-viewed",JSON.stringify(viewed))}catch(e){}
-  editing={...it,description:null,fields:{}};detail={comments:[],attachments:[],events:[],links:[],fields:{},description:""};
+  subShown=5;editing={...it,description:null,fields:{}};detail={comments:[],attachments:[],events:[],links:[],fields:{},description:""};
   fillSelects(it.space_id,it);
   $("#dKey").textContent=it.key;$("#dType").textContent=T(it.type_id)?.name||"";$("#dMeta").textContent="";
   $("#fTitle").value=it.title;$("#fDesc").value="";$("#fStatus").value=it.status_id;$("#fPri").value=String(it.priority);
@@ -648,8 +659,9 @@ function renderDetail(){
   if(!editing)return;const id=editing.id;
   if(!id)return;
   const kids=children(id).sort(byRank);
-  $("#subCount").textContent=kids.length?`${kids.filter(k=>S(k.status_id)?.category==="done").length} of ${kids.length} done`:"";
-  $("#subList").innerHTML=kids.map(k=>{const st=S(k.status_id);return `<div class="row"><span class="k">${esc(k.key)}</span><button class="linky grow" type="button" data-open="${esc(k.id)}">${esc(k.title)}</button><span class="pill">${esc(st?.name||"")}</span>${avatar(k.assignee_id)}</div>`}).join("")||`<p class="small">No subtasks yet.</p>`;
+  const kd=kids.filter(k=>S(k.status_id)?.category==="done").length,pct=kids.length?Math.round(kd/kids.length*100):0;
+  $("#subCount").textContent=kids.length?`${pct}% done · ${kd} of ${kids.length}`:"";
+  $("#subList").innerHTML=(kids.length?`<div class="subbar" role="img" aria-label="${pct}% of subtasks done"><b style="width:${pct}%"></b></div>`:"")+kids.slice(0,subShown).map(k=>{const st=S(k.status_id);return `<div class="row${st?.category==="done"?" dn":""}"><span class="k">${esc(k.key)}</span><button class="linky grow" type="button" data-open="${esc(k.id)}">${esc(k.title)}</button><span class="pri" style="--p:${PRI[k.priority][1]}">${PRI[k.priority][0]}</span><span class="pill">${esc(st?.name||"")}</span>${avatar(k.assignee_id)}</div>`}).join("")+(kids.length>subShown?`<button class="btn ghost sm" type="button" data-submore>Show more subtasks · ${subShown} of ${kids.length}</button>`:"")||`<p class="small">No subtasks yet.</p>`;
   $("#linkList").innerHTML=detail.links.map(l=>{const out=l.from_id===id,other=items.get(out?l.to_id:l.from_id);return `<div class="row"><span class="small">${esc(out?l.outward:l.inward)}</span>${other?`<button class="linky grow" type="button" data-open="${esc(other.id)}">${esc(other.key)} ${esc(other.title)}</button>`:`<span class="grow small">an item in another space</span>`}<button class="btn ghost sm" type="button" data-unlink="${esc(l.id)}">Remove</button></div>`}).join("")||`<p class="small">No linked items.</p>`;
   $("#linkSec").hidden=!detail.links.length;
   $("#attList").innerHTML=detail.attachments.map(a=>`<div class="row"><button class="linky grow" type="button" data-file="${esc(a.id)}">${esc(a.filename)}</button><span class="small">${a.size!=null?esc(a.size>1048576?(a.size/1048576).toFixed(1)+" MB":Math.max(1,Math.round(a.size/1024))+" KB"):""}</span><button class="btn ghost sm" type="button" data-rmfile="${esc(a.id)}">Remove</button></div>`).join("")||`<p class="small">No attachments.</p>`;
@@ -667,7 +679,7 @@ function fillNew(){
   const sts=statuses.filter(x=>x.space_id===sp).sort((a,b)=>a.position-b.position);
   $("#nStatus").innerHTML=sts.map(x=>opt(x.id,x.name)).join("");$("#nStatus").value=(sts.find(x=>x.category==="todo")||sts[0])?.id||"";
 }
-let nDepts=new Set();
+let nDepts=new Set(),subShown=5;
 function renderPick(){
   const q=$("#nPickQ").value.trim().toUpperCase(),all=new Set(nDepts);for(const i of items.values())if(!i.deleted_at)(i.departments||[]).forEach(d=>all.add(d));
   const list=[...all].sort().filter(d=>!q||d.includes(q));
@@ -741,6 +753,7 @@ $("#addBtn").onclick=()=>openNew();
 $("#addField").onclick=()=>{$("#fFields").insertAdjacentHTML("beforeend",fieldRow("",""));$("#fFields .kv:last-child .fk").focus()};
 $("#dlg").addEventListener("click",async e=>{
   if(e.target.closest("[data-act=rmfield]")){e.target.closest(".kv").remove();return}
+  if(e.target.closest("[data-submore]")){subShown+=20;renderDetail();return}
   const o=e.target.closest("[data-open]");if(o){openItem(o.dataset.open);return}
   const f=e.target.closest("[data-file]");if(f){const a=detail.attachments.find(x=>x.id===f.dataset.file);if(!a)return;
     const w=window.open("","_blank");const {data,error}=await sb.storage.from("attachments").createSignedUrl(a.path,300,{download:false});
