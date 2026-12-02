@@ -100,7 +100,7 @@ create table if not exists public.attachments (
   filename text not null check (length(filename) between 1 and 255),
   mime text check (length(mime) <= 200),
   size bigint check (size >= 0),
-  path text not null unique check (path ~ '^[A-Za-z0-9][A-Za-z0-9._/-]{0,500}$'),
+  path text not null unique check (length(path) <= 500 and path ~ '^[A-Za-z0-9][A-Za-z0-9._/-]*$'),
   jira_id text unique,
   created_at timestamptz not null default now(),
   deleted_at timestamptz
@@ -478,3 +478,11 @@ declare u record;
 begin
   for u in select id, email from auth.users loop perform public.link_user(u.id, u.email); end loop;
 end $$;
+
+-- Attachment paths: Postgres caps regex repetition at 255, so the length is checked separately.
+alter table public.attachments drop constraint if exists attachments_path_check;
+alter table public.attachments add constraint attachments_path_check check (length(path) <= 500 and path ~ '^[A-Za-z0-9][A-Za-z0-9._/-]*$');
+
+-- Board notes (last feed refresh, last import) are readable by every member.
+drop policy if exists board_meta_members on public.board_meta;
+create policy board_meta_members on public.board_meta for select to authenticated using (public.is_member());
