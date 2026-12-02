@@ -290,7 +290,55 @@ dialog#newDlg{overflow:visible}
 [hidden]{display:none!important}
 select option,select optgroup{background:#141B44;color:#F2F4FB}
 select option:checked{background:#2B6FD4;color:#fff}
+
+/* Light theme (default). Dark stays available from the header button. */
+html.light{color-scheme:light;--bg:#F3F5FA;--ink:#1B2140;--mute:#5B6480;--line:rgba(12,18,48,.16);--focus:#2B6FD4;--crimson:#C2255C}
+.light .sky{display:none}
+.light a,.light .cmt .by button,.light .toast button{color:#1B5FC4}
+.light .glassy,.light .top.glassy{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none;border-color:var(--line);box-shadow:0 1px 3px rgba(12,18,48,.1)}
+.light .mark{text-shadow:none;color:#E03A3A}
+.light .stats b{color:var(--ink)}.light .stats .hot b{color:#D93434}
+.light .btn{background:#fff;color:var(--ink)}.light .btn:hover{background:#EEF1F8}.light .btn.ghost{background:transparent}.light .btn.ghost:hover{background:#EEF1F8}
+.light .btn.pri{background:linear-gradient(180deg,#F25A5A,#D93434);color:#fff;box-shadow:0 2px 6px rgba(232,64,64,.35)}
+.light .acts .del{color:#C2255C}
+.light .tools input[type=search],.light .tools select,.light .frow select,.light .frow input,.light .fhead input,.light .dlg input,.light .dlg select,.light .dlg textarea,.light .gate input{background:#fff;color:var(--ink);border-color:var(--line)}
+.light .newf .ntitle,.light .newf #nDesc{background:none;border:0}
+.light .seg button{background:#fff;color:var(--mute)}.light .seg button[aria-pressed=true]{background:#2B6FD4;color:#fff}
+.light .frow select.on,.light .pick[open] summary,.light .pick.has summary{background:#E3EDFB;border-color:#2B6FD4;color:#1B4FA8}
+.light select option,.light select optgroup{background:#fff;color:#1B2140}.light select option:checked{background:#2B6FD4;color:#fff}
+.light .sidenav{background:#fff;border-color:var(--line)}
+.light .nv{color:#2A3352}.light .nv:hover{background:#EEF1F8}.light .nv[aria-current=true]{background:#E3EDFB;color:#1B4FA8;box-shadow:inset 3px 0 0 #2B6FD4}
+.light .lane{background:#E8ECF4;border-color:transparent}.light .lane h2{color:#3A4466}.light .lane h2 small{background:rgba(12,18,48,.08)}
+.light .lane.slim:hover{background:#DDE3EF}.light .slimbtn .vt{color:#3A4466}.light .fold:hover{background:rgba(12,18,48,.1);color:var(--ink)}
+.light .cardx{background:#fff;border-color:rgba(12,18,48,.1);box-shadow:0 1px 2px rgba(12,18,48,.14)}.light .cardx:hover{background:#F7F9FD;border-color:rgba(12,18,48,.22)}
+.light .cardx.p1{border-color:rgba(232,64,64,.6)}.light .cardx.sel{border-color:#2B6FD4}
+.light .ttl{color:var(--ink)}.light .done .ttl{color:var(--mute)}.light .k{color:#5B6480}
+.light .meta .tag{color:#1B4FA8;background:#E3EDFB}.light .pill{background:#EEF1F8;border-color:var(--line);color:#2A3352}
+.light .prog i,.light .subbar,.light .barrow i{background:rgba(12,18,48,.12)}.light .prog i b,.light .subbar b{background:#2E9E62}
+.light .addin{border-color:rgba(12,18,48,.28)}.light .addin:hover{color:var(--ink);border-color:rgba(12,18,48,.5)}
+.light table.grid{background:#fff;border:1px solid var(--line)}.light .grid th{background:#F3F5FA}.light .grid th,.light .grid td{border-bottom-color:rgba(12,18,48,.08)}
+.light .grid tbody tr:hover{background:#F3F6FC}.light .grid tr.sel{background:#E3EDFB;box-shadow:inset 3px 0 0 #2B6FD4}
+.light .stsel{background:#EEF1F8;border-color:var(--line);color:var(--ink)}.light .stsel[data-cat=doing]{background:#DCEBFB;border-color:#8DB8EE}.light .stsel[data-cat=done]{background:#DDF3E6;border-color:#8FD0A8}
+.light .rowm summary:hover{background:rgba(12,18,48,.1)}.light .rowm .pop,.light .pick .pop{background:#fff;box-shadow:0 12px 32px rgba(12,18,48,.22)}
+.light .rowm .pop button:hover,.light .rowm .pop button:focus-visible,.light .plist label:hover{background:#EEF1F8}.light .plist label{color:var(--ink)}
+.light .pick summary{background:#fff}
+.light dialog,.light dialog.pane{background:#fff;color:var(--ink);border-color:var(--line);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 20px 60px rgba(12,18,48,.28)}
+.light dialog::backdrop{background:rgba(12,18,48,.38)}.light dialog.pane .acts{background:#fff}
+.light .sec{border-top-color:rgba(12,18,48,.1)}.light .newf .acts{border-top-color:rgba(12,18,48,.1)}
+.light .row,.light .cmt{background:#F3F5FA}.light .row button.linky{color:var(--ink)}.light .hist b,.light .act b,.light .barrow em{color:var(--ink)}
+@media(min-width:1180px){.light dialog.pane .cols>.side:last-child{background:#F7F9FD;border-color:var(--line)}}
+.light .gate{background:rgba(243,245,250,.7)}.light .gate .msg{color:#C2255C}
+.light .tile,.light .panel,.light .cal,.light .unsched,.light .tl{background:#fff;border-color:var(--line)}.light .tile:hover{border-color:#2B6FD4}
+.light .act>div:hover{background:#F3F6FC}
+.light .cal .dow{background:#F3F5FA}.light .day{border-color:rgba(12,18,48,.09)}.light .day.out{background:#F6F7FA}.light .day.today .dn{background:#2B6FD4;color:#fff}
+.light .chipx{background:#EEF2FA;border-color:rgba(12,18,48,.12)}.light .chipx.late{border-color:#E58AA8}
+.light .tll,.light .tlhead .tlr{background:#fff}.light .tll{border-right-color:var(--line)}.light .tlrow{border-bottom-color:rgba(12,18,48,.07)}.light .tlm{border-left-color:var(--line)}.light .tlrow:hover .tlr{background:rgba(12,18,48,.04)}
+.light .starb{color:#B97F00}.light .av{border-color:#fff}
+.light .avs button[aria-pressed=true] .av{outline-color:#2B6FD4}
+.light .newf .ntitle:focus-visible,.light .newf #nDesc:focus-visible{box-shadow:0 2px 0 #2B6FD4}
+@media(max-width:900px){.light .sidenav{background:#fff;box-shadow:0 20px 60px rgba(12,18,48,.3)}}
 </style>
+<script>try{if(localStorage.getItem("tl-theme")!=="dark")document.documentElement.classList.add("light")}catch(e){document.documentElement.classList.add("light")}</script>
 </head>
 <body class="locked">
 <div class="sky" aria-hidden="true"></div>
@@ -301,6 +349,7 @@ select option:checked{background:#2B6FD4;color:#fff}
   <button class="btn pri" id="addBtn" type="button">Create</button>
   <div class="me"><span class="av" id="meAv" aria-hidden="true"></span><span class="small" id="meName"></span>
     <button class="btn ghost sm" type="button" id="teamBtn" hidden>Team</button>
+    <button class="btn ghost sm" type="button" id="themeBtn"></button>
     <button class="btn ghost sm" type="button" id="outBtn">Sign out</button></div>
 </header>
 <div class="shell">
@@ -723,6 +772,8 @@ $("#side").addEventListener("click",e=>{
   const b=e.target.closest("[data-space],[data-def],[data-saved]");if(!b)return;
   if(b.dataset.space)switchSpace(b.dataset.space);else if(b.dataset.def)openFilter({kind:"def",key:b.dataset.def});else openFilter({kind:"saved",id:b.dataset.saved});
   if(innerWidth<=900)document.body.classList.add("noside")});
+const paintTheme=()=>{$("#themeBtn").textContent=document.documentElement.classList.contains("light")?"Dark mode":"Light mode"};paintTheme();
+$("#themeBtn").onclick=()=>{const l=document.documentElement.classList.toggle("light");try{localStorage.setItem("tl-theme",l?"light":"dark")}catch(e){}paintTheme()};
 $("#menuBtn").onclick=()=>document.body.classList.toggle("noside");
 if(innerWidth<=900)document.body.classList.add("noside");
 $("#xq").addEventListener("input",e=>{F.q=e.target.value.trim().toLowerCase();render()});
