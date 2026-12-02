@@ -632,26 +632,34 @@ function renderSummary(){
 const SRC_ORDER=["Meeting","Chief of Staff","Telegram","Dashboard","Jira","Added on the board"];
 const SRC_NOTE={"Meeting":"Action items from meeting transcripts","Chief of Staff":"Instructions and follow-ups picked up by the Chief of Staff bot","Telegram":"Requests from Telegram chats","Dashboard":"Dashboard maintenance","Jira":"Carried over from Jira","Added on the board":"Created here by the team"};
 function srcOf(i){if(i.source==="feed"){const v=i.fields?.Source;return SRC_ORDER.includes(v)&&v!=="Added on the board"?v:"Meeting"}return i.source==="jira"?"Jira":"Added on the board"}
-let fyMore=new Set(),fyDone=false;
+let fyMore=new Set(),fyDone=false,fyWho=null,fySrc="";
 function renderForYou(){
   if(!me){$("#main").innerHTML=`<p class="empty">Sign in to see your work.</p>`;return}
+  const team=[...people.values()].filter(isTeam).sort((a,b)=>a.display_name.localeCompare(b.display_name));
+  if(!fyWho||(fyWho!=="all"&&!people.has(fyWho)))fyWho=me.id;
+  const who=fyWho==="all"?null:people.get(fyWho),isMe=fyWho===me.id,owner=i=>fyWho==="all"?isTeam(P(i.assignee_id)||{}):i.assignee_id===fyWho;
+  const aq=fyWho==="all"?"":isMe?"me":fyWho;
   const t0=today(),t7=plusDays(7),now=Date.now(),cat=i=>S(i.status_id)?.category;
-  const mine=[...items.values()].filter(i=>!i.deleted_at&&i.assignee_id===me.id);
+  const mine=[...items.values()].filter(i=>!i.deleted_at&&owner(i)&&(!fySrc||srcOf(i)===fySrc));
   const open=mine.filter(i=>cat(i)!=="done"),recentDone=mine.filter(i=>cat(i)==="done"&&i.resolved_at&&now-Date.parse(i.resolved_at)<=7*864e5);
   const fresh=open.filter(i=>i.source==="feed"&&now-Date.parse(i.created_at)<=2*864e5);
-  $("#stats").innerHTML=`<span><b>${open.length}</b>open for you</span>`;
+  $("#stats").innerHTML=`<span><b>${open.length}</b>open ${isMe?"for you":fyWho==="all"?"for the team":"for "+esc(who.display_name.split(" ")[0])}</span>`;
   const order=(a,b)=>a.priority-b.priority||(a.due_date||"9999").localeCompare(b.due_date||"9999")||byRank(a,b);
   const sp=id=>spaces.find(x=>x.id===id)?.name||id;
   const row=i=>{const st=S(i.status_id),done=st?.category==="done",late=i.due_date&&!done&&i.due_date<t0,f=i.fields||{};
     const from=f.From?(typeof f.Link==="string"&&/^https:\/\/[^\s"'<>]+$/.test(f.Link)?`<a href="${esc(f.Link)}" target="_blank" rel="noopener noreferrer">${esc(f.From)}</a>`:esc(f.From)):"";
     const opts=statuses.filter(x=>x.space_id===i.space_id).sort((a,b)=>a.position-b.position).map(x=>`<option value="${esc(x.id)}"${x.id===i.status_id?" selected":""}>${esc(x.name)}</option>`).join("");
-    return `<tr data-id="${esc(i.id)}" class="${done?"done":""}${editing?.id===i.id?" sel":""}" tabindex="0"><td class="n k">${esc(i.key)}</td><td class="t">${esc(i.title)}${from?`<br><span class="small">From ${from}</span>`:""}</td><td class="n small">${esc(sp(i.space_id))}</td><td class="n"><span class="pri" style="--p:${PRI[i.priority][1]}">${PRI[i.priority][0]}</span></td><td class="n"><select class="stsel" data-st="${esc(i.id)}" data-cat="${esc(st?.category||"todo")}" aria-label="Status of ${esc(i.key)}">${opts}</select></td><td class="n"><span class="due${late?" late":""}">${i.due_date?esc(fmtDate(i.due_date)):'<span class="small">None</span>'}</span></td></tr>`};
-  const table=(list,key)=>{const shown=fyMore.has(key)?list:list.slice(0,8);return `<div class="tablewrap" style="min-height:0;padding-bottom:4px"><table class="grid"><thead><tr><th scope="col">Key</th><th scope="col">Work</th><th scope="col">Space</th><th scope="col">Priority</th><th scope="col">Status</th><th scope="col">Due</th></tr></thead><tbody>${shown.map(row).join("")}</tbody></table>${list.length>shown.length?`<button class="btn ghost sm more" type="button" data-fymore="${esc(key)}">Show all ${list.length}</button>`:""}</div>`};
+    return `<tr data-id="${esc(i.id)}" class="${done?"done":""}${editing?.id===i.id?" sel":""}" tabindex="0"><td class="n k">${esc(i.key)}</td><td class="t">${esc(i.title)}${from?`<br><span class="small">From ${from}</span>`:""}</td>${fyWho==="all"?`<td class="n">${esc(P(i.assignee_id)?.display_name||"")}</td>`:""}<td class="n small">${esc(sp(i.space_id))}</td><td class="n"><span class="pri" style="--p:${PRI[i.priority][1]}">${PRI[i.priority][0]}</span></td><td class="n"><select class="stsel" data-st="${esc(i.id)}" data-cat="${esc(st?.category||"todo")}" aria-label="Status of ${esc(i.key)}">${opts}</select></td><td class="n"><span class="due${late?" late":""}">${i.due_date?esc(fmtDate(i.due_date)):'<span class="small">None</span>'}</span></td></tr>`};
+  const table=(list,key)=>{const shown=fyMore.has(key)?list:list.slice(0,8);return `<div class="tablewrap" style="min-height:0;padding-bottom:4px"><table class="grid"><thead><tr><th scope="col">Key</th><th scope="col">Work</th>${fyWho==="all"?`<th scope="col">Assignee</th>`:""}<th scope="col">Space</th><th scope="col">Priority</th><th scope="col">Status</th><th scope="col">Due</th></tr></thead><tbody>${shown.map(row).join("")}</tbody></table>${list.length>shown.length?`<button class="btn ghost sm more" type="button" data-fymore="${esc(key)}">Show all ${list.length}</button>`:""}</div>`};
   const groups=SRC_ORDER.map(k=>[k,open.filter(i=>srcOf(i)===k).sort(order)]).filter(g=>g[1].length);
-  const tile=(n,l,sub,q)=>`<button class="tile" type="button" data-q="${esc(JSON.stringify(q))}"><b>${n}</b>${esc(l)}<br><span>${esc(sub)}</span></button>`;
-  $("#main").innerHTML=`<div class="fhead" style="margin-bottom:12px"><h2>For you</h2><span class="note">${esc(me.display_name)} · everything assigned to you, by where it came from</span></div>
-  <div class="tiles">${tile(open.length,"open","assigned to you",{assignee:"me",res:"open"})}${tile(open.filter(i=>i.due_date&&i.due_date>=t0&&i.due_date<=t7).length,"due soon","in the next 7 days",{assignee:"me",res:"open",due:"7"})}${tile(open.filter(i=>i.due_date&&i.due_date<t0).length,"overdue","open and past due",{assignee:"me",res:"open",due:"overdue"})}${tile(fresh.length,"new from the daily feed","in the last 2 days",{assignee:"me",res:"open",created:"1"})}${tile(recentDone.length,"done","in the last 7 days",{assignee:"me",res:"done",resolved:"7"})}</div>
-  ${groups.map(([k,list])=>`<section class="panel" style="margin-top:12px"><h3>${esc(k)} <span class="small">· ${list.length} open · ${esc(SRC_NOTE[k])}</span></h3>${table(list,k)}</section>`).join("")||`<p class="empty">Nothing open is assigned to you. Nice.</p>`}
+  const tile=(n,l,sub,q)=>`<button class="tile" type="button" data-q="${esc(JSON.stringify({...q,assignee:aq}))}"><b>${n}</b>${esc(l)}<br><span>${esc(sub)}</span></button>`;
+  const allSrc=SRC_ORDER.filter(k=>[...items.values()].some(i=>!i.deleted_at&&owner(i)&&srcOf(i)===k));
+  $("#main").innerHTML=`<div class="fhead" style="margin-bottom:12px"><h2>${isMe?"For you":fyWho==="all"?"The whole team":esc(who.display_name)}</h2>
+    <div class="frow"><select id="fyWho" aria-label="Show work for" class="${isMe?"":"on"}"><option value="${esc(me.id)}">Me (${esc(me.display_name)})</option>${team.filter(p=>p.id!==me.id).map(p=>`<option value="${esc(p.id)}">${esc(p.display_name)}</option>`).join("")}<option value="all">Whole team</option></select>
+    <select id="fySrc" aria-label="Source" class="${fySrc?"on":""}"><option value="">All sources</option>${allSrc.map(k=>`<option value="${esc(k)}">${esc(k)}</option>`).join("")}</select></div>
+    <span class="note">Everything assigned ${isMe?"to you":fyWho==="all"?"to the team":"to "+esc(who.display_name.split(" ")[0])}, by where it came from</span></div>
+  <div class="tiles">${tile(open.length,"open","assigned to you",{res:"open"})}${tile(open.filter(i=>i.due_date&&i.due_date>=t0&&i.due_date<=t7).length,"due soon","in the next 7 days",{res:"open",due:"7"})}${tile(open.filter(i=>i.due_date&&i.due_date<t0).length,"overdue","open and past due",{res:"open",due:"overdue"})}${tile(fresh.length,"new from the daily feed","in the last 2 days",{res:"open",created:"1"})}${tile(recentDone.length,"done","in the last 7 days",{res:"done",resolved:"7"})}</div>
+  ${groups.map(([k,list])=>`<section class="panel" style="margin-top:12px"><h3>${esc(k)} <span class="small">· ${list.length} open · ${esc(SRC_NOTE[k])}</span></h3>${table(list,k)}</section>`).join("")||`<p class="empty">Nothing open ${isMe?"is assigned to you":"matches"}.</p>`}
   <section class="panel" style="margin:12px 0 40px"><h3><button class="btn ghost sm" type="button" data-fydone aria-expanded="${fyDone}">${fyDone?"Hide":"Show"} what you finished this week (${recentDone.length})</button></h3>${fyDone?table(recentDone.sort((a,b)=>(b.resolved_at||"").localeCompare(a.resolved_at||"")),"__done"):""}</section>`;
 }
 function chipHTML(i){const done=S(i.status_id)?.category==="done";return `<div class="chipx${done?" done":""}${!done&&i.due_date&&i.due_date<today()?" late":""}" draggable="true" tabindex="0" role="button" data-id="${esc(i.id)}" title="${esc(i.key+" "+i.title)}"><span class="k">${esc(i.key)}</span><span class="t">${esc(i.title)}</span></div>`}
@@ -801,11 +809,14 @@ $("#main").addEventListener("click",e=>{
   const c=e.target.closest(".cardx,[data-id]");if(c&&!e.target.closest(".lane h2"))openItem(c.dataset.id);
 });
 $("#main").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.target.closest("select,summary,button")){const r=e.target.closest("tr[data-id],.chipx,.tlrow[data-id]");if(r)openItem(r.dataset.id)}});
-$("#main").addEventListener("change",e=>{const s=e.target.closest("[data-st]");if(!s)return;const it=items.get(s.dataset.st);if(it&&it.status_id!==s.value)save(it.id,{status_id:s.value},`${it.key} moved to ${S(s.value)?.name||""}`)});
+$("#main").addEventListener("change",e=>{
+  if(e.target.id==="fyWho"){fyWho=e.target.value;fySrc="";fyMore=new Set();render();$("#fyWho")?.focus();return}
+  if(e.target.id==="fySrc"){fySrc=e.target.value;fyMore=new Set();render();$("#fySrc")?.focus();return}
+  const s=e.target.closest("[data-st]");if(!s)return;const it=items.get(s.dataset.st);if(it&&it.status_id!==s.value)save(it.id,{status_id:s.value},`${it.key} moved to ${S(s.value)?.name||""}`)});
 $("#side").addEventListener("click",e=>{
   if(e.target.closest("[data-toggle=defs]")){defsShut=!defsShut;try{localStorage.setItem("tl-defs",defsShut?"0":"1")}catch(err){}renderSide();return}
   const b=e.target.closest("[data-space],[data-def],[data-saved],[data-foryou]");if(!b)return;
-  if(b.dataset.foryou){mode="foryou";cur=null;fyMore=new Set();render()}else if(b.dataset.space)switchSpace(b.dataset.space);else if(b.dataset.def)openFilter({kind:"def",key:b.dataset.def});else openFilter({kind:"saved",id:b.dataset.saved});
+  if(b.dataset.foryou){mode="foryou";cur=null;fyMore=new Set();fyWho=me?.id||null;fySrc="";render()}else if(b.dataset.space)switchSpace(b.dataset.space);else if(b.dataset.def)openFilter({kind:"def",key:b.dataset.def});else openFilter({kind:"saved",id:b.dataset.saved});
   if(innerWidth<=900)document.body.classList.add("noside")});
 const paintTheme=()=>{$("#themeBtn").setAttribute("aria-checked",String(!document.documentElement.classList.contains("light")))};paintTheme();
 $("#themeBtn").onclick=()=>{const l=document.documentElement.classList.toggle("light");try{localStorage.setItem("tl-theme",l?"light":"dark")}catch(e){}paintTheme()};
