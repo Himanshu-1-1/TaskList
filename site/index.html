@@ -205,7 +205,18 @@ dialog#newDlg{width:min(720px,94vw)}
 .newf .ntitle:focus-visible,.newf #nDesc:focus-visible{outline:0;box-shadow:0 2px 0 var(--focus)}
 .nrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .nrow input,.nrow select{width:auto;min-height:34px;font-size:13.5px;padding:4px 8px;border-radius:9px}
-.nrow #nDept{width:170px}
+dialog#newDlg{overflow:visible}
+.pick{position:relative}
+.pick summary{list-style:none;cursor:pointer;min-height:34px;padding:4px 10px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.08);font-size:13.5px;display:block;line-height:24px;max-width:240px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pick summary::-webkit-details-marker{display:none}
+.pick[open] summary,.pick.has summary{border-color:var(--bright);background:rgba(58,172,240,.2)}
+.pick .pop{position:absolute;z-index:3;top:calc(100% + 4px);left:0;width:260px;background:#141B44;border:1px solid var(--line);border-radius:12px;padding:8px;box-shadow:0 18px 40px rgba(0,0,0,.55)}
+.pick .pop>input{width:100%}
+.plist{max-height:230px;overflow-y:auto;display:grid;gap:2px;margin-top:6px}
+.plist label{display:flex;gap:8px;align-items:center;padding:5px 6px;border-radius:6px;font-size:13.5px;color:var(--ink);cursor:pointer}
+.plist label:hover{background:rgba(255,255,255,.08)}
+.plist input{width:16px;height:16px;min-height:0;padding:0;accent-color:var(--bright)}
+.plist button{text-align:left}
 .nrow label{display:flex;align-items:center;gap:6px}
 .newf .check{display:flex;margin-right:auto;font-size:14px}
 .newf .check input{width:18px;height:18px;min-height:0;padding:0}
@@ -311,7 +322,7 @@ select option:checked{background:#2B6FD4;color:#fff}
     <div class="head"><select id="nSpace" aria-label="Space"></select><select id="nType" aria-label="Type"></select><button class="btn ghost sm x" type="button" id="nClose">Close</button></div>
     <input class="ntitle" id="nTitle" placeholder="Summary" maxlength="1000" autocomplete="off" aria-label="Summary">
     <textarea id="nDesc" rows="4" placeholder="Add a description" maxlength="100000" aria-label="Description"></textarea>
-    <div class="nrow"><input id="nDept" list="deptList" placeholder="Departments" maxlength="400" aria-label="Departments, separated by commas"><select id="nAssignee" aria-label="Assignee"></select><select id="nStatus" aria-label="Status"></select>
+    <div class="nrow"><details class="pick" id="nPick"><summary id="nPickSum">Labels</summary><div class="pop"><input id="nPickQ" placeholder="Find or add a label" maxlength="40" autocomplete="off" aria-label="Find or add a label"><div class="plist" id="nPickList"></div></div></details><select id="nAssignee" aria-label="Assignee"></select><select id="nStatus" aria-label="Status"></select>
       <select id="nPri" aria-label="Priority"><option value="1">Highest</option><option value="2">High</option><option value="3" selected>Medium</option><option value="4">Low</option><option value="5">Lowest</option></select>
       <label>Start<input type="date" id="nStart"></label><label>Due<input type="date" id="nDue"></label></div>
     <div class="acts"><label class="check"><input type="checkbox" id="nAnother"> Create another</label><button class="btn pri" type="submit" id="nCreate">Create</button></div>
@@ -656,11 +667,22 @@ function fillNew(){
   const sts=statuses.filter(x=>x.space_id===sp).sort((a,b)=>a.position-b.position);
   $("#nStatus").innerHTML=sts.map(x=>opt(x.id,x.name)).join("");$("#nStatus").value=(sts.find(x=>x.category==="todo")||sts[0])?.id||"";
 }
+let nDepts=new Set();
+function renderPick(){
+  const q=$("#nPickQ").value.trim().toUpperCase(),all=new Set(nDepts);for(const i of items.values())if(!i.deleted_at)(i.departments||[]).forEach(d=>all.add(d));
+  const list=[...all].sort().filter(d=>!q||d.includes(q));
+  $("#nPickList").innerHTML=list.map(d=>`<label><input type="checkbox" value="${esc(d)}"${nDepts.has(d)?" checked":""}>${esc(d)}</label>`).join("")+(q&&!all.has(q)?`<button class="btn ghost sm" type="button" data-addlabel="${esc(q)}">Add ${esc(q)}</button>`:"")||`<p class="small">No labels yet. Type one to add it.</p>`;
+  $("#nPickSum").textContent=nDepts.size?[...nDepts].sort().join(", "):"Labels";$("#nPick").classList.toggle("has",nDepts.size>0);
+}
+$("#nPickList").addEventListener("change",e=>{if(e.target.matches("input[type=checkbox]")){e.target.checked?nDepts.add(e.target.value):nDepts.delete(e.target.value);renderPick()}});
+$("#nPickList").addEventListener("click",e=>{const b=e.target.closest("[data-addlabel]");if(b&&nDepts.size<12){nDepts.add(b.dataset.addlabel);$("#nPickQ").value="";renderPick();$("#nPickQ").focus()}});
+$("#nPickQ").addEventListener("input",renderPick);
+$("#nPickQ").addEventListener("keydown",e=>{if(e.key!=="Enter")return;e.preventDefault();const q=e.target.value.trim().toUpperCase();if(q&&nDepts.size<12){nDepts.add(q);e.target.value="";renderPick()}});
+$("#newDlg").addEventListener("click",e=>{if(!e.target.closest("#nPick"))$("#nPick").open=false});
 function openNew(){
   $("#nSpace").innerHTML=spaces.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");$("#nSpace").value=mode==="filter"&&F.space?F.space:space;fillNew();
   $("#nAssignee").innerHTML=`<option value="">Unassigned</option>`+[...people.values()].filter(isTeam).sort((a,b)=>a.display_name.localeCompare(b.display_name)).map(p=>`<option value="${esc(p.id)}">${esc(p.display_name)}</option>`).join("");
-  $("#nAssignee").value=me?.id||"";$("#nTitle").value="";$("#nDesc").value="";$("#nDept").value="";$("#nPri").value="3";$("#nStart").value="";$("#nDue").value="";
-  const all={};for(const i of items.values())(i.departments||[]).forEach(d=>all[d]=1);$("#deptList").innerHTML=Object.keys(all).sort().map(d=>`<option value="${esc(d)}">`).join("");
+  $("#nAssignee").value=me?.id||"";$("#nTitle").value="";$("#nDesc").value="";nDepts=new Set();$("#nPickQ").value="";$("#nPick").open=false;renderPick();$("#nPri").value="3";$("#nStart").value="";$("#nDue").value="";
   $("#newDlg").showModal();$("#nTitle").focus();
 }
 $("#nSpace").addEventListener("change",fillNew);
@@ -670,7 +692,7 @@ $("#newForm").addEventListener("submit",async e=>{
   const sp=$("#nSpace").value,status_id=$("#nStatus").value;
   const col=[...items.values()].filter(i=>i.space_id===sp&&!i.deleted_at&&i.status_id===status_id).sort(byRank);
   const row={space_id:sp,type_id:$("#nType").value,title,description:$("#nDesc").value.trim()||null,status_id,priority:Number($("#nPri").value),assignee_id:$("#nAssignee").value||null,
-    departments:[...new Set($("#nDept").value.split(",").map(x=>x.trim().toUpperCase()).filter(Boolean))].slice(0,12),start_date:$("#nStart").value||null,due_date:$("#nDue").value||null,rank:rankBetween(col.at(-1)?.rank||"",null)};
+    departments:[...nDepts].slice(0,12),start_date:$("#nStart").value||null,due_date:$("#nDue").value||null,rank:rankBetween(col.at(-1)?.rank||"",null)};
   const b=$("#nCreate");b.disabled=true;const {data,error}=await sb.from("items").insert(row).select(ITEM_COLS).single();b.disabled=false;
   if(error){fail(error,"The item wasn't created.");return}
   items.set(data.id,data);render();
