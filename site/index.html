@@ -505,7 +505,8 @@ function P(id){return id?people.get(id):null}
 const spaceStatuses=()=>statuses.filter(s=>s.space_id===space).sort((a,b)=>a.position-b.position);
 const spaceTypes=()=>types.filter(t=>t.space_id===space).sort((a,b)=>b.level-a.level||a.name.localeCompare(b.name));
 const hasSubLevel=()=>spaceTypes().some(t=>t.level<0);
-const live=()=>[...items.values()].filter(i=>i.space_id===space&&!i.deleted_at);
+const extra=i=>{const p=P(i.assignee_id);return !!p&&!isTeam(p)};
+const live=()=>[...items.values()].filter(i=>i.space_id===space&&!i.deleted_at&&!extra(i));
 function children(id){return [...items.values()].filter(i=>i.parent_id===id&&!i.deleted_at)}
 function scoped(subOk){
   return live().filter(i=>subOk||(T(i.type_id)?.level??0)>=0)
@@ -562,7 +563,7 @@ function matches(i){
 }
 function setOpts(sel,opts,val){const el=$(sel);el.innerHTML=opts.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join("");el.value=opts.some(o=>o[0]===val)?val:"";el.classList.toggle("on",!!el.value)}
 function renderFilter(){
-  const all=[...items.values()].filter(i=>!i.deleted_at),inSp=x=>!F.space||x.space_id===F.space,uniq=a=>[...new Set(a)];
+  const all=[...items.values()].filter(i=>!i.deleted_at&&!extra(i)),inSp=x=>!F.space||x.space_id===F.space,uniq=a=>[...new Set(a)];
   setOpts("#xSpace",[["","All spaces"],...spaces.map(s=>[s.id,s.name])],F.space);F.space=$("#xSpace").value;
   const asg=new Set(all.map(i=>i.assignee_id).filter(Boolean));
   setOpts("#xAssignee",[["","Any assignee"],["me","Assigned to me"],["none","Unassigned"],...[...people.values()].filter(isTeam).sort((a,b)=>(!!b.user_id-!!a.user_id)||a.display_name.localeCompare(b.display_name)).map(p=>[p.id,p.display_name])],F.assignee);
