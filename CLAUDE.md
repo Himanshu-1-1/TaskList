@@ -14,6 +14,6 @@ Read-only, passcode-locked mirror of the claude.ai task board artifact (slug 936
 ## Hard constraints
 - Never commit task data in plaintext on any branch. Only `tasks.sealed.json` (sealed with `scripts/seal_key.pub.pem`) on the orphan `tasks-snapshot` branch, force-pushed as a single commit.
 - The page renders every value with textContent or escaping; links must be https.
-- Never put DASH_PASSCODE or MAIL_KEY in the repo, a commit message or a chat.
+- Never put DASH_PASSCODE or MAIL_KEY in the repo, a commit message or a chat. MAIL_KEY is TaskList's own key (Dec 3, 2026), not the campaign dashboard's.
 - This site is view-only. Edits happen on the claude.ai board; do not add write paths here.
 - Keep `make_snapshot.mjs` WHITELIST in step with the fields `site/index.html` reads.

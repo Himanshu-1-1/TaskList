@@ -13,6 +13,6 @@ The live, editable board is the claude.ai artifact https://claude.ai/artifact/KC
 - Settings → Pages → Source: **GitHub Actions**.
 - Settings → Secrets and variables → Actions:
   - `DASH_PASSCODE`: the team passcode, at least 16 characters.
-  - `MAIL_KEY`: the same RSA private key the campaign dashboard uses (it matches `scripts/seal_key.pub.pem`).
+  - `MAIL_KEY`: the RSA private key generated for TaskList on Dec 3, 2026 (it matches `scripts/seal_key.pub.pem`; kept in Hemang's password manager, separate from the campaign dashboard's key).
 
 Without both secrets the workflow fails and nothing is published.

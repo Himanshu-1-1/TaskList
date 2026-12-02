@@ -27,7 +27,7 @@ const passcode = process.env.DASH_PASSCODE || '';
 if (!passcode) fail('DASH_PASSCODE is not set. Add it as a GitHub Actions secret; the site is not published without it.');
 if ([...passcode].length < MIN_LENGTH) fail(`DASH_PASSCODE must be at least ${MIN_LENGTH} characters.`);
 const pem = process.env.MAIL_KEY || '';
-if (!pem) fail('MAIL_KEY is not set. Add the same private key the dashboard uses as a GitHub Actions secret.');
+if (!pem) fail('MAIL_KEY is not set. Add the TaskList private key (matching scripts/seal_key.pub.pem) as a GitHub Actions secret.');
 
 const sealedPath = join(dir, 'tasks.sealed.json');
 if (!existsSync(sealedPath)) fail('site/tasks.sealed.json is missing; nothing to publish.');
