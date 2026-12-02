@@ -1,0 +1,45 @@
+name: Apply Claude intake to the board
+
+on:
+  schedule:
+    - cron: "52 * * * *"  # hourly; a given intake is applied once (board_meta.refresh.sealed_at)
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Apply the current intake again even if it was already applied"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ingest
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Fetch the sealed intake
+        id: fetch
+        run: |
+          if git fetch --depth=1 origin tasks-snapshot 2>/dev/null && git cat-file -e "FETCH_HEAD:tasks.sealed.json" 2>/dev/null; then
+            git show FETCH_HEAD:tasks.sealed.json > "$RUNNER_TEMP/tasks.sealed.json"
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No intake on tasks-snapshot yet; nothing to apply."
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Apply it
+        if: steps.fetch.outputs.found == 'true'
+        env:
+          SUPABASE_URL: https://vgiwspfufdsggceiwbdn.supabase.co
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          MAIL_KEY: ${{ secrets.MAIL_KEY }}
+          FORCE: ${{ inputs.force && '1' || '0' }}
+        run: node scripts/ingest.mjs "$RUNNER_TEMP/tasks.sealed.json"

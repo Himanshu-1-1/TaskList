@@ -1,19 +1,20 @@
-# TaskList — Himanshu's Task Board (GitHub Pages mirror)
+# TaskList — Himanshu's Task Board
 
-Read-only, passcode-locked mirror of the claude.ai task board artifact (slug 9362f145-1d92-4b9e-a8bd-4dac810dfd92). Owner: Hemang Dwivedi; repo on Himanshu-1-1. US spelling. Times in IST.
+Editable kanban for Himanshu Pratap Singh on GitHub Pages, data in Supabase (project `vgiwspfufdsggceiwbdn`, Mumbai). Owner: Hemang Dwivedi; repo on Himanshu-1-1. US spelling. Times in IST. The claude.ai board artifact is retired; this is the only board.
 
 ## Stack
-- Static `site/index.html` (no build step, no dependencies; Archivo from Google Fonts). Glass UI in TLS colors (coral #E84040, royal #2B6FD4, bright #3AACF0, crimson #8B2252); P1 cards breathe; reduced motion respected.
-- Node 22 standard library scripts only.
+- `site/index.html`: static page, no build. supabase-js 2.119.0 vendored in `site/vendor/` (UMD, MIT). Glass UI in TLS colors (coral #E84040, royal #2B6FD4, bright #3AACF0, crimson #8B2252); P1 cards breathe; reduced motion respected.
+- Auth: one shared Supabase user `taskboard@techtranspire.com`; the team passcode is its password. RLS on `tasks` and `board_meta` allows only that user (`supabase/schema.sql`). Public sign-up is off.
+- `scripts/*.mjs`: Node 22 standard library only.
 
 ## Commands
-- Build a snapshot: `node scripts/make_snapshot.mjs docs.json tasks.sealed.json "Dec 3, 6:07 PM IST"` (docs.json = the board's `tasks` documents from db_list, as `{id, data}` or plain task objects).
-- Lock locally: `cp tasks.sealed.json site/ && DASH_PASSCODE=... MAIL_KEY="$(cat key.pem)" node scripts/lock_site.mjs site`.
+- Build an intake: `node scripts/make_snapshot.mjs docs.json tasks.sealed.json "Dec 3, 6:07 PM IST"` (docs.json = candidate tasks, `{id, data}` or plain objects).
+- Apply locally: `SUPABASE_URL=https://vgiwspfufdsggceiwbdn.supabase.co SUPABASE_SERVICE_KEY=... MAIL_KEY="$(cat key.pem)" node scripts/ingest.mjs tasks.sealed.json` (`FORCE=1` to re-apply).
 - Syntax check: `node --check scripts/*.mjs`.
 
 ## Hard constraints
-- Never commit task data in plaintext on any branch. Only `tasks.sealed.json` (sealed with `scripts/seal_key.pub.pem`) on the orphan `tasks-snapshot` branch, force-pushed as a single commit.
+- Never commit task data in plaintext on any branch. Intake travels only as `tasks.sealed.json` on the orphan `tasks-snapshot` branch, force-pushed as a single commit.
+- Never put the passcode, `MAIL_KEY` or the Supabase secret key (`sb_secret_…`) in the repo, a commit message or a chat. Only the publishable key may appear in `site/`.
 - The page renders every value with textContent or escaping; links must be https.
-- Never put DASH_PASSCODE or MAIL_KEY in the repo, a commit message or a chat. MAIL_KEY is TaskList's own key (Dec 3, 2026), not the campaign dashboard's.
-- This site is view-only. Edits happen on the claude.ai board; do not add write paths here.
-- Keep `make_snapshot.mjs` WHITELIST in step with the fields `site/index.html` reads.
+- Deleting a task sets status `deleted` (soft delete) so the intake never re-adds it. Keep that.
+- Keep `make_snapshot.mjs`, `ingest.mjs` COLS and `site/index.html` FIELDS in step with `supabase/schema.sql`.

@@ -116,7 +116,6 @@ dialog::backdrop{background:rgba(6,9,28,.55);-webkit-backdrop-filter:blur(4px);b
 .banner{margin:0 max(3vw,12px) 12px;padding:10px 14px;border-radius:12px;font-size:14px}
 .banner[hidden]{display:none}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.cardx,.glassy,dialog{background:rgba(30,38,80,.92)}}
-.ro .cardx{cursor:pointer}
 .tick{width:20px;height:20px;flex:none;margin-top:1px;border-radius:6px;border:1.5px solid rgba(255,255,255,.55);display:grid;place-items:center;font-size:13px;font-weight:800;color:#0C1230}
 .done .tick{background:#9FD8FF;border-color:#9FD8FF}
 .edit{color:#9FD8FF;font-size:13px;white-space:nowrap}
@@ -132,14 +131,16 @@ dialog::backdrop{background:rgba(6,9,28,.55);-webkit-backdrop-filter:blur(4px);b
 .detail dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:14px}
 .detail dt{color:var(--mute)}.detail dd{margin:0;overflow-wrap:anywhere}
 .detail p.notes{margin:0;white-space:pre-wrap;font-size:15px}
+.who{font-size:12.5px;color:var(--mute)}
+.saving{opacity:.7}
 </style>
 </head>
-<body class="ro locked">
+<body class="locked">
 <div class="sky" aria-hidden="true"></div>
 <header class="top glassy">
   <h1 class="mark">True Lean<span>Himanshu's task board</span></h1>
   <div class="stats" id="stats" aria-live="polite"></div>
-  <a class="btn pri" id="editLink" href="https://claude.ai/artifact/KCbWMN818xcaoKaLBsCo4M" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Edit on Claude</a>
+  <button class="btn pri" id="addBtn" type="button">Add task</button>
   <button class="btn ghost" type="button" id="lockBtn">Lock this device</button>
 </header>
 <div class="tools">
@@ -153,7 +154,7 @@ dialog::backdrop{background:rgba(6,9,28,.55);-webkit-backdrop-filter:blur(4px);b
 <div class="gate" id="gate" hidden>
   <form class="glassy" id="gateForm">
     <h2>Team passcode</h2>
-    <p>This board is locked. Enter the team passcode to see Himanshu's tasks.</p>
+    <p>Enter the team passcode to open Himanshu's task board.</p>
     <input id="gatePass" type="password" autocomplete="current-password" spellcheck="false" aria-label="Team passcode">
     <label><input id="gateRemember" type="checkbox" checked> Keep this device unlocked</label>
     <button class="btn pri" type="submit">Unlock</button>
@@ -161,105 +162,204 @@ dialog::backdrop{background:rgba(6,9,28,.55);-webkit-backdrop-filter:blur(4px);b
   </form>
 </div>
 
-<dialog id="dlg" aria-labelledby="dTitle">
-  <div class="dlg detail">
-    <h3 id="dTitle"></h3>
-    <dl id="dMeta"></dl>
-    <p class="notes" id="dNotes"></p>
-    <div class="acts"><a class="btn ghost" id="dEdit" href="https://claude.ai/artifact/KCbWMN818xcaoKaLBsCo4M" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Edit on Claude</a><button class="btn pri" type="button" id="dClose">Close</button></div>
-  </div>
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <form class="dlg" id="form" method="dialog">
+    <h3 id="dlgTitle">Edit task</h3>
+    <label>Task<textarea id="fTitle" required rows="2" maxlength="600"></textarea></label>
+    <div class="two">
+      <label>Status<select id="fStatus"></select></label>
+      <label>Priority<select id="fPri"><option value="1">P1, do first</option><option value="2">P2, this week</option><option value="3">P3, later</option></select></label>
+      <label>Source<select id="fSource"></select></label>
+      <label>Due<input type="date" id="fDue"></label>
+    </div>
+    <label>Notes<textarea id="fNotes" maxlength="4000"></textarea></label>
+    <p class="small" id="fFrom"></p>
+    <div class="acts">
+      <button class="btn ghost del" type="button" id="delBtn">Delete task</button>
+      <button class="btn ghost" type="button" id="upBtn">Move up</button>
+      <button class="btn ghost" type="button" id="downBtn">Move down</button>
+      <button class="btn ghost" type="button" id="cancelBtn">Cancel</button>
+      <button class="btn pri" type="submit">Save task</button>
+    </div>
+  </form>
 </dialog>
+<div class="toast glassy" id="toast" role="status" hidden><span id="toastMsg"></span><button type="button" id="undoBtn">Undo</button></div>
 
+<script src="vendor/supabase-2.119.0.js"></script>
 <script>
 {
+const SUPABASE_URL="https://vgiwspfufdsggceiwbdn.supabase.co";
+const SUPABASE_KEY="sb_publishable_G7_QqUEpNOoSj7QqARAFDg_kdtWq3AM";
+const BOARD_EMAIL="taskboard@techtranspire.com";
 const LANES=[["todo","To do"],["doing","In progress"],["blocked","Blocked"],["done","Done"]];
 const SOURCES=["Meeting","Dashboard","Jira","Telegram","Chief of Staff","Manual"];
 const PCOL={1:"var(--coral)",2:"var(--royal)",3:"var(--bright)"};
-const LOCK_KEY="tl-unlock-v1";
+const FIELDS="id,title,source,status,priority,rank,due,raised,from_label,from_url,notes,ids,done_at,updated_at,updated_by";
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const fmtDate=s=>{if(!s)return"";const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString("en-US",{month:"short",day:"numeric"})};
-const fmtStamp=s=>{if(!s)return"";const d=new Date(s);return isNaN(d)?"":d.toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZone:"Asia/Kolkata"})+" IST"};
-let tasks=[],filter="All",query="",showDone=8;
+const https=u=>typeof u==="string"&&/^https:\/\/[^\s"'<>]+$/.test(u);
+let sb=null,tasks=new Map(),filter="All",query="",showDone=8,editing=null,undo=null,dragId=null,channel=null;
+const queue=new Map();
 
+for(const [v,l] of LANES)$("#fStatus").insertAdjacentHTML("beforeend",`<option value="${v}">${l}</option>`);
+for(const s of SOURCES)$("#fSource").insertAdjacentHTML("beforeend",`<option>${s}</option>`);
+
+function visible(){return [...tasks.values()].filter(t=>t.status!=="deleted")}
 function sorted(lane){
-  const list=tasks.filter(t=>(t.status||"todo")===lane)
+  const list=visible().filter(t=>t.status===lane)
     .filter(t=>filter==="All"||t.source===filter)
     .filter(t=>!query||(t.title+" "+(t.notes||"")+" "+(t.from_label||"")).toLowerCase().includes(query));
   if(lane==="done")return list.sort((a,b)=>(b.done_at||"").localeCompare(a.done_at||""));
-  return list.sort((a,b)=>(a.rank??1e9)-(b.rank??1e9)||(a.priority||3)-(b.priority||3));
+  return list.sort((a,b)=>(a.rank??1e9)-(b.rank??1e9)||(a.priority||3)-(b.priority||3)||a.id.localeCompare(b.id));
 }
 function cardHTML(t){
   const p=[1,2,3].includes(t.priority)?t.priority:3,late=t.due&&t.status!=="done"&&t.due<today();
-  const link=t.from_url&&/^https:\/\//.test(t.from_url)?`<a href="${esc(t.from_url)}" target="_blank" rel="noopener">${esc(t.from_label||"Open source")}</a>`:(t.from_label?`<span>${esc(t.from_label)}</span>`:"");
-  return `<article class="cardx p${p}${t.status==="done"?" done":""}" data-id="${esc(t.id)}" style="--p:${PCOL[p]}" tabindex="0" role="button" aria-label="Details: ${esc(t.title)}">
-  <div class="row1"><span class="tick" aria-hidden="true">${t.status==="done"?"✓":""}</span><span class="ttl">${esc(t.title)}</span></div>
+  const link=https(t.from_url)?`<a href="${esc(t.from_url)}" target="_blank" rel="noopener">${esc(t.from_label||"Open source")}</a>`:(t.from_label?`<span>${esc(t.from_label)}</span>`:"");
+  return `<article class="cardx p${p}${t.status==="done"?" done":""}" draggable="true" data-id="${esc(t.id)}" style="--p:${PCOL[p]}">
+  <div class="row1"><input type="checkbox" ${t.status==="done"?"checked":""} aria-label="Mark done: ${esc(t.title)}" data-act="tick">
+  <button class="ttl" type="button" data-act="open">${esc(t.title)}</button></div>
   <div class="meta"><span class="pb">P${p}</span><span class="pill">${esc(t.source||"Manual")}</span>${t.due?`<span class="due${late?" late":""}">${late?"Overdue · ":"Due "}${esc(fmtDate(t.due))}</span>`:""}${link}</div></article>`;
 }
 function render(){
-  const open=tasks.filter(t=>t.status!=="done");
+  const all=visible(),open=all.filter(t=>t.status!=="done");
   const p1=open.filter(t=>t.priority===1).length,late=open.filter(t=>t.due&&t.due<today()).length;
-  $("#stats").innerHTML=`<span><b>${open.length}</b>open</span><span class="hot"><b>${p1}</b>P1</span><span class="hot"><b>${late}</b>overdue</span><span><b>${tasks.length-open.length}</b>done</span>`;
+  $("#stats").innerHTML=`<span><b>${open.length}</b>open</span><span class="hot"><b>${p1}</b>P1</span><span class="hot"><b>${late}</b>overdue</span><span><b>${all.length-open.length}</b>done</span>`;
   $("#chips").innerHTML=["All",...SOURCES].map(s=>`<button class="chip" type="button" aria-pressed="${s===filter}" data-src="${esc(s)}">${esc(s)}</button>`).join("");
   $("#board").innerHTML=LANES.map(([v,l])=>{
     let list=sorted(v);const total=list.length;if(v==="done")list=list.slice(0,showDone);
-    return `<section class="lane" aria-label="${l}"><h2>${l}<small>${total}</small></h2><div class="list">${list.map(cardHTML).join("")||`<p class="empty">Nothing here.</p>`}</div>${v==="done"&&total>showDone?`<button class="btn ghost more" type="button" data-more>Show ${total-showDone} more</button>`:""}</section>`;
+    return `<section class="lane" data-lane="${v}" aria-label="${l}"><h2>${l}<small>${total}</small></h2><div class="list">${list.map(cardHTML).join("")||`<p class="empty">${v==="done"?"Ticked tasks land here.":"Drag a card here."}</p>`}</div>${v==="done"&&total>showDone?`<button class="btn ghost more" type="button" data-act="more">Show ${total-showDone} more</button>`:""}</section>`;
   }).join("");
 }
-function detail(t){
-  $("#dTitle").textContent=t.title;
-  const rows=[["Status",(LANES.find(l=>l[0]===t.status)||LANES[0])[1]],["Priority","P"+t.priority],["Source",t.source],["Due",fmtDate(t.due)],["Raised",fmtDate(t.raised)],["From",t.from_label],["ID",(t.ids||[]).join(", ")]].filter(r=>r[1]);
-  const dl=$("#dMeta");dl.textContent="";
-  for(const [k,v] of rows){const dt=document.createElement("dt");dt.textContent=k;const dd=document.createElement("dd");dd.textContent=v;dl.append(dt,dd)}
-  if(t.from_url&&/^https:\/\//.test(t.from_url)){const dd=dl.querySelector("dd:nth-of-type("+(rows.findIndex(r=>r[0]==="From")+1)+")");if(dd){const a=document.createElement("a");a.href=t.from_url;a.target="_blank";a.rel="noopener";a.textContent=t.from_label||"Open source";a.style.color="#9FD8FF";dd.textContent="";dd.append(a)}}
-  $("#dNotes").textContent=t.notes||"";
-  $("#dlg").showModal();
+function banner(t){const b=$("#banner");b.textContent=t||"";b.hidden=!t}
+function toast(msg,u){undo=u||null;$("#toastMsg").textContent=msg;$("#undoBtn").hidden=!u;$("#toast").hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{$("#toast").hidden=true},6000)}
+function fail(err){
+  const m=err&&(err.message||err.error_description)||"";
+  if(/JWT|session|auth/i.test(m)){banner("Your session ended. Unlock the board again.");showGate();return}
+  toast("That change did not save. Check your connection and try again.");
 }
+async function save(id,patch,msg){
+  const before=tasks.get(id);if(!before)return;
+  const prev={};for(const k of Object.keys(patch))prev[k]=before[k]??null;
+  tasks.set(id,{...before,...patch,updated_by:"person"});render();
+  const run=(queue.get(id)||Promise.resolve()).then(async()=>{
+    const {error}=await sb.from("tasks").update({...patch,updated_by:"person"}).eq("id",id);
+    if(error)throw error;
+    if(msg)toast(msg,()=>save(id,prev,"Change undone"));
+  }).catch(e=>{tasks.set(id,before);render();fail(e)});
+  queue.set(id,run);return run;
+}
+function rankBetween(lane,beforeId){
+  const list=sorted(lane).filter(t=>t.id!==dragId);const i=beforeId?list.findIndex(t=>t.id===beforeId):-1;
+  if(i<0){const last=list[list.length-1];return (last?.rank??0)+10}
+  const a=list[i-1]?.rank,b=list[i].rank??0;return a==null?b-10:(a+b)/2;
+}
+function openEditor(t){
+  editing=t||{id:null,title:"",status:"todo",priority:2,source:"Manual",due:"",notes:""};
+  $("#dlgTitle").textContent=t?"Edit task":"Add task";
+  $("#fTitle").value=editing.title||"";$("#fStatus").value=editing.status||"todo";$("#fPri").value=String(editing.priority||2);
+  $("#fSource").value=SOURCES.includes(editing.source)?editing.source:"Manual";$("#fDue").value=editing.due||"";$("#fNotes").value=editing.notes||"";
+  $("#fFrom").textContent=t?[t.from_label&&("From "+t.from_label),t.raised&&("raised "+fmtDate(t.raised)),t.ids?.length&&("ID "+t.ids.join(", ")),t.updated_by==="claude"?"last set by Claude":""].filter(Boolean).join(" · "):"";
+  for(const b of ["#delBtn","#upBtn","#downBtn"])$(b).hidden=!t;
+  $("#dlg").showModal();$("#fTitle").focus();
+}
+function nudge(dir){
+  const t=editing;if(!t?.id)return;const list=sorted(t.status);const i=list.findIndex(x=>x.id===t.id),j=i+dir;
+  if(i<0||j<0||j>=list.length)return;const o=list[j],k=list[j+dir];
+  const r=k?((k.rank??0)+(o.rank??0))/2:(o.rank??0)+(dir<0?-10:10);
+  save(t.id,{rank:r},dir<0?"Moved up":"Moved down");editing=tasks.get(t.id);
+}
+$("#form").addEventListener("submit",async e=>{
+  e.preventDefault();const title=$("#fTitle").value.trim();if(!title){$("#fTitle").focus();return}
+  const patch={title,status:$("#fStatus").value,priority:Number($("#fPri").value),source:$("#fSource").value,due:$("#fDue").value||null,notes:$("#fNotes").value.trim()||null};
+  if(patch.status==="done"&&editing.status!=="done")patch.done_at=new Date().toISOString();
+  if(patch.status!=="done"&&editing.status==="done")patch.done_at=null;
+  $("#dlg").close();
+  if(editing.id){save(editing.id,patch,"Task saved")}
+  else{
+    const id="man-"+crypto.randomUUID().slice(0,12);const lane=sorted(patch.status);
+    const t={...patch,id,rank:(lane[lane.length-1]?.rank??0)+10,raised:today(),ids:["MAN-"+id],from_label:"Added by hand",updated_by:"person"};
+    tasks.set(id,t);render();
+    const {error}=await sb.from("tasks").insert(t);
+    if(error){tasks.delete(id);render();fail(error)}
+    else toast("Task added",()=>save(id,{status:"deleted"},"Task removed"));
+  }
+  editing=null;
+});
+$("#cancelBtn").onclick=()=>{$("#dlg").close();editing=null};
+$("#upBtn").onclick=()=>nudge(-1);$("#downBtn").onclick=()=>nudge(1);
+$("#delBtn").onclick=()=>{const t=editing;if(!t?.id)return;$("#dlg").close();editing=null;const was=t.status;save(t.id,{status:"deleted"},null).then(()=>toast("Task deleted",()=>save(t.id,{status:was},"Task restored")))};
+$("#addBtn").onclick=()=>openEditor(null);
+$("#undoBtn").onclick=()=>{const u=undo;undo=null;$("#toast").hidden=true;u&&u()};
 $("#q").addEventListener("input",e=>{query=e.target.value.trim().toLowerCase();render()});
 $("#chips").addEventListener("click",e=>{const b=e.target.closest("[data-src]");if(b){filter=b.dataset.src;render()}});
 $("#board").addEventListener("click",e=>{
-  if(e.target.closest("[data-more]")){showDone+=20;render();return}
-  if(e.target.closest("a"))return;
-  const c=e.target.closest(".cardx");if(c){const t=tasks.find(x=>x.id===c.dataset.id);if(t)detail(t)}
+  if(e.target.closest("[data-act=more]")){showDone+=20;render();return}
+  const c=e.target.closest(".cardx");if(!c)return;
+  if(e.target.closest("[data-act=open]"))openEditor(tasks.get(c.dataset.id));
 });
-$("#board").addEventListener("keydown",e=>{if(e.key!=="Enter"&&e.key!==" ")return;const c=e.target.closest(".cardx");if(c){e.preventDefault();const t=tasks.find(x=>x.id===c.dataset.id);if(t)detail(t)}});
-$("#dClose").onclick=()=>$("#dlg").close();
+$("#board").addEventListener("change",e=>{
+  if(!e.target.matches("[data-act=tick]"))return;const id=e.target.closest(".cardx").dataset.id;
+  save(id,e.target.checked?{status:"done",done_at:new Date().toISOString()}:{status:"todo",done_at:null},e.target.checked?"Marked done":"Moved back to To do");
+});
+$("#board").addEventListener("dragstart",e=>{const c=e.target.closest(".cardx");if(!c)return;dragId=c.dataset.id;c.classList.add("dragging");e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",dragId)});
+$("#board").addEventListener("dragend",()=>{dragId=null;document.querySelectorAll(".dragging,.over,.drop-above").forEach(n=>n.classList.remove("dragging","over","drop-above"))});
+$("#board").addEventListener("dragover",e=>{
+  const lane=e.target.closest(".lane");if(!lane||!dragId)return;e.preventDefault();
+  document.querySelectorAll(".over,.drop-above").forEach(n=>n.classList.remove("over","drop-above"));lane.classList.add("over");
+  const c=e.target.closest(".cardx");if(c&&c.dataset.id!==dragId)c.classList.add("drop-above");
+});
+$("#board").addEventListener("drop",e=>{
+  const lane=e.target.closest(".lane");if(!lane||!dragId)return;e.preventDefault();
+  const id=dragId,t=tasks.get(id),to=lane.dataset.lane,c=e.target.closest(".cardx");
+  const patch={status:to,rank:rankBetween(to,c&&c.dataset.id!==id?c.dataset.id:null)};
+  if(to==="done"&&t.status!=="done")patch.done_at=new Date().toISOString();
+  if(to!=="done"&&t.status==="done")patch.done_at=null;
+  save(id,patch,t.status===to?"Reordered":"Moved to "+LANES.find(l=>l[0]===to)[1]);
+});
 
-const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-const toB64=bytes=>{let o="";bytes.forEach(b=>{o+=String.fromCharCode(b)});return btoa(o)};
-const store={get(){try{return JSON.parse(localStorage.getItem(LOCK_KEY)||"null")}catch(e){return null}},set(v){try{localStorage.setItem(LOCK_KEY,JSON.stringify(v))}catch(e){}},clear(){try{localStorage.removeItem(LOCK_KEY)}catch(e){}}};
-const deriveKey=async(pass,lock)=>{const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pass),"PBKDF2",false,["deriveBits"]);return new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:b64(lock.salt),iterations:lock.iterations},base,256))};
-const openLock=async(raw32,lock)=>{const key=await crypto.subtle.importKey("raw",raw32,"AES-GCM",false,["decrypt"]);return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(lock.iv)},key,b64(lock.data))))};
-function banner(t){const b=$("#banner");b.textContent=t||"";b.hidden=!t}
-function show(bundle){
-  const board=bundle&&bundle.__BOARD__;const ds=board&&board.datasets;
-  if(!ds||!Array.isArray(ds.tasks)){banner("The task data could not be read. Ask Hemang to run the publish workflow again.");return}
-  tasks=ds.tasks;const m=(ds.board_meta||[])[0]||{};
-  $("#refreshed").textContent=[m.last_refreshed&&("Claude refreshed "+m.last_refreshed),m.synced_at&&("synced "+fmtStamp(m.synced_at))].filter(Boolean).join(" · ");
-  document.body.classList.remove("locked");$("#gate").hidden=true;banner("");render();
+async function loadAll(){
+  const {data,error}=await sb.from("tasks").select(FIELDS).neq("status","deleted").limit(2000);
+  if(error)throw error;
+  tasks=new Map(data.map(t=>[t.id,t]));render();
+  const m=await sb.from("board_meta").select("value").eq("key","refresh").maybeSingle();
+  const v=m.data&&m.data.value;$("#refreshed").textContent=v&&v.last_refreshed?"Claude last refreshed "+v.last_refreshed:"";
 }
-$("#lockBtn").onclick=()=>{store.clear();location.reload()};
-(async()=>{
-  render();
-  let lock=null;
-  try{const r=await fetch("data.lock.json",{cache:"no-store"});if(r.ok)lock=await r.json()}catch(e){}
-  if(!lock||!lock.data){banner("No published tasks yet. The board appears here after the first sync.");return}
-  if(!window.crypto||!crypto.subtle){banner("This browser can't unlock the board (it needs a secure https page).");return}
-  const saved=store.get();
-  if(saved&&saved.key&&saved.salt===lock.salt&&saved.iterations===lock.iterations){try{const k=b64(saved.key);show(await openLock(k,lock));return}catch(e){store.clear()}}
-  $("#gate").hidden=false;$("#gatePass").focus();
-  $("#gateForm").addEventListener("submit",async e=>{
-    e.preventDefault();const pass=$("#gatePass").value,msg=$("#gateMsg"),btn=e.target.querySelector("button");
-    if(!pass){msg.textContent="Enter the passcode.";return}
-    btn.disabled=true;msg.textContent="Unlocking…";
-    try{const k=await deriveKey(pass,lock);const bundle=await openLock(k,lock);
-      if($("#gateRemember").checked)store.set({salt:lock.salt,iterations:lock.iterations,key:toB64(k)});else store.clear();
-      $("#gatePass").value="";msg.textContent="";show(bundle);
-    }catch(err){msg.textContent="That passcode didn't unlock the board. Check it and try again.";$("#gatePass").select()}
-    finally{btn.disabled=false}
-  });
-})();
+function subscribe(){
+  if(channel)return;
+  channel=sb.channel("tasks-live").on("postgres_changes",{event:"*",schema:"public",table:"tasks"},p=>{
+    if(p.eventType==="DELETE"){tasks.delete(p.old.id)}
+    else if(p.new){if(queue.has(p.new.id)&&tasks.get(p.new.id)?.updated_at>p.new.updated_at)return;p.new.status==="deleted"?tasks.delete(p.new.id):tasks.set(p.new.id,p.new)}
+    if(!editing)render();
+  }).subscribe();
+}
+async function start(){
+  $("#gate").hidden=true;document.body.classList.remove("locked");banner("Loading tasks…");
+  try{await loadAll();banner("");subscribe()}
+  catch(e){banner("");fail(e)}
+}
+function showGate(){document.body.classList.add("locked");$("#gate").hidden=false;$("#gatePass").focus()}
+$("#gateForm").addEventListener("submit",async e=>{
+  e.preventDefault();const pass=$("#gatePass").value,msg=$("#gateMsg"),btn=e.target.querySelector("button");
+  if(!pass){msg.textContent="Enter the passcode.";return}
+  btn.disabled=true;msg.textContent="Unlocking…";
+  const {error}=await sb.auth.signInWithPassword({email:BOARD_EMAIL,password:pass});
+  btn.disabled=false;$("#gatePass").value="";
+  if(error){msg.textContent=/fetch|network/i.test(error.message)?"Can't reach the board right now. Check your connection.":"That passcode didn't unlock the board. Check it and try again.";return}
+  msg.textContent="";
+  if(!$("#gateRemember").checked)sessionStorage.setItem("tl-session-only","1");else sessionStorage.removeItem("tl-session-only");
+  start();
+});
+$("#lockBtn").onclick=async()=>{try{await sb.auth.signOut()}catch(e){}location.reload()};
+window.addEventListener("pagehide",()=>{if(sessionStorage.getItem("tl-session-only")==="1"){try{Object.keys(localStorage).filter(k=>k.startsWith("sb-")).forEach(k=>localStorage.removeItem(k))}catch(e){}}});
+
+render();
+if(!window.supabase||!window.supabase.createClient){banner("The board couldn't load its database library. Reload the page.")}
+else{
+  sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+  sb.auth.getSession().then(({data})=>{if(data&&data.session)start();else showGate()}).catch(()=>showGate());
+}
 }
 </script>
 </body>
