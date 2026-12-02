@@ -166,8 +166,30 @@ dialog::backdrop{background:rgba(6,9,28,.55);-webkit-backdrop-filter:blur(4px);b
 .gate input{min-height:46px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.08);font-size:16px;color:var(--ink)}
 .gate label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
 .gate .msg{min-height:20px;color:#FFB4B4;font-size:14px}
-.locked .top>:not(.mark),.locked .tools{visibility:hidden}
+.locked .top>:not(.mark),.locked .shell{visibility:hidden}
 .saving{opacity:.7}
+.shell{display:flex;gap:14px;padding:12px max(1.5vw,12px) 0;align-items:flex-start}
+.content{flex:1;min-width:0}
+.content .tools{padding:0 0 12px}.content .board,.content .tablewrap{padding-left:0;padding-right:0}.content .banner{margin-left:0;margin-right:0}
+.sidenav{flex:0 0 232px;position:sticky;top:82px;max-height:calc(100vh - 94px);overflow-y:auto;scrollbar-width:thin;border-radius:14px;background:rgba(9,14,40,.62);border:1px solid rgba(255,255,255,.07);padding:8px}
+body.noside .sidenav{display:none}
+@media(max-width:900px){.sidenav{position:fixed;z-index:6;left:8px;top:74px;bottom:8px;max-height:none;width:264px;background:#0E1538;box-shadow:0 20px 60px rgba(0,0,0,.6)}}
+.sidenav h3{font-size:11.5px;color:var(--mute);margin:14px 10px 4px;font-weight:700;letter-spacing:.04em}
+.nv{display:flex;width:100%;gap:8px;align-items:center;min-height:34px;padding:4px 10px;border:0;border-radius:8px;background:none;color:#D5DCF0;cursor:pointer;text-align:left;font-size:14px}
+.nv:hover{background:rgba(255,255,255,.08)}
+.nv[aria-current=true]{background:rgba(58,172,240,.18);color:#fff;font-weight:600;box-shadow:inset 3px 0 0 var(--bright)}
+.nv .grow{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nv small{color:var(--mute);font-variant-numeric:tabular-nums}
+.fbar{display:grid;gap:10px;padding-bottom:12px}
+.fhead,.frow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fhead h2{margin:0 4px 0 0;font-size:20px;font-weight:700}
+.frow select,.frow input,.fhead input{min-height:36px;padding:0 10px;border-radius:10px;font-size:14px;color:var(--ink);border:1px solid var(--line);background:rgba(255,255,255,.08);max-width:220px}
+.frow input[type=search]{width:min(240px,100%)}
+.frow select.on{border-color:var(--bright);background:rgba(58,172,240,.2);font-weight:600}
+.starb{min-height:36px;width:36px;border-radius:10px;border:1px solid var(--line);background:none;cursor:pointer;font-size:17px;color:#FFD166}
+.stsel{min-height:28px;padding:0 6px;border-radius:7px;font-size:12.5px;font-weight:600;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);color:var(--ink);max-width:150px}
+.stsel[data-cat=doing]{background:rgba(58,172,240,.22);border-color:rgba(58,172,240,.5)}
+.stsel[data-cat=done]{background:rgba(123,224,166,.2);border-color:rgba(123,224,166,.45)}
 [hidden]{display:none!important}
 select option,select optgroup{background:#141B44;color:#F2F4FB}
 select option:checked{background:#2B6FD4;color:#fff}
@@ -177,13 +199,16 @@ select option:checked{background:#2B6FD4;color:#fff}
 <div class="sky" aria-hidden="true"></div>
 <header class="top glassy">
   <h1 class="mark">True Lean</h1>
-  <div class="tabs" id="tabs" role="tablist" aria-label="Spaces"></div>
+  <button class="btn ghost sm" type="button" id="menuBtn" aria-label="Show or hide the menu" aria-controls="side">☰ Menu</button>
   <div class="stats" id="stats" aria-live="polite"></div>
   <button class="btn pri" id="addBtn" type="button">Add item</button>
   <div class="me"><span class="av" id="meAv" aria-hidden="true"></span><span class="small" id="meName"></span>
     <button class="btn ghost sm" type="button" id="teamBtn" hidden>Team</button>
     <button class="btn ghost sm" type="button" id="outBtn">Sign out</button></div>
 </header>
+<div class="shell">
+<nav class="sidenav" id="side" aria-label="Spaces and filters"></nav>
+<div class="content">
 <div class="tools">
   <input type="search" id="q" placeholder="Search this space" aria-label="Search this space">
   <div class="seg" role="group" aria-label="View"><button type="button" data-view="board" aria-pressed="true">Board</button><button type="button" data-view="list" aria-pressed="false">List</button></div>
@@ -192,8 +217,23 @@ select option:checked{background:#2B6FD4;color:#fff}
   <select id="deptSel" aria-label="Filter by department"></select>
   <span class="note" id="refreshed"></span>
 </div>
+<div class="fbar" id="fbar" hidden>
+  <div class="fhead"><h2 id="xTitle"></h2><button class="starb" type="button" id="xStar" hidden></button>
+    <input id="xName" maxlength="80" placeholder="Name this filter" aria-label="Filter name"><button class="btn sm" type="button" id="xSave">Save filter</button>
+    <button class="btn ghost sm" type="button" id="xDel" hidden>Delete filter</button><span class="note" id="xCount" aria-live="polite"></span></div>
+  <div class="frow"><input type="search" id="xq" placeholder="Search work" aria-label="Search work">
+    <select data-f="space" id="xSpace" aria-label="Space"></select><select data-f="assignee" id="xAssignee" aria-label="Assignee"></select>
+    <select data-f="type" id="xType" aria-label="Type"></select><select data-f="status" id="xStatus" aria-label="Status"></select>
+    <select data-f="res" id="xRes" aria-label="Resolution"></select><select data-f="dept" id="xDept" aria-label="Department"></select>
+    <select data-f="pri" id="xPri" aria-label="Priority"></select>
+    <button class="btn ghost sm" type="button" id="xMoreBtn" aria-expanded="false" aria-controls="xMore">More filters</button><button class="btn ghost sm" type="button" id="xClear">Clear filters</button></div>
+  <div class="frow" id="xMore" hidden><select data-f="rep" id="xRep" aria-label="Reporter"></select><select data-f="created" id="xCreated" aria-label="Created"></select>
+    <select data-f="updated" id="xUpdated" aria-label="Updated"></select><select data-f="resolved" id="xResolved" aria-label="Resolved"></select></div>
+</div>
 <p class="banner glassy" id="banner" hidden></p>
 <main id="main"></main>
+</div>
+</div>
 
 <div class="gate" id="gate" hidden>
   <form class="glassy" id="gateForm" novalidate>
@@ -281,6 +321,11 @@ let sb=null,me=null,people=new Map(),spaces=[],statuses=[],types=[],items=new Ma
 let space=null,view="board",query="",who="all",dept="All",showSubs=false,doneShown=15,listShown=200,sortKey="rank",sortDir=1;
 let editing=null,detail=null,undo=null,dragId=null,channel=null,cmtChannel=null;
 const queue=new Map();
+const BLANK={q:"",space:"",assignee:"",type:"",status:"",res:"",dept:"",pri:"",rep:"",created:"",updated:"",resolved:"",viewed:false};
+const DEFS=[["search","Search work items",{}],["mine","My open work items",{assignee:"me",res:"open"}],["reported","Reported by me",{rep:"me"}],["all","All work items",{}],["open","Open work items",{res:"open"}],["done","Done work items",{res:"done"}],["viewed","Viewed recently",{viewed:true}],["created","Created recently",{created:"7"}],["resolved","Resolved recently",{resolved:"7"}],["updated","Updated recently",{updated:"7"}]];
+let mode="space",F={...BLANK},cur=null,savedFilters=[],stars=new Set(),moreOpen=false,views={},viewed=[];
+try{views=JSON.parse(localStorage.getItem("tl-views")||"{}")||{}}catch(e){}
+try{viewed=JSON.parse(localStorage.getItem("tl-viewed")||"[]")||[]}catch(e){}
 
 let flipped=new Set();try{flipped=new Set(JSON.parse(localStorage.getItem("tl-folds")||"[]"))}catch(e){}
 const isFolded=s=>(s.category==="done")!==flipped.has(s.id);
@@ -315,8 +360,81 @@ function cardHTML(i){
   ${kids.length?`<span class="prog" title="${kd} of ${kids.length} subtasks done"><i><b style="width:${Math.round(kd/kids.length*100)}%"></b></i>${kd}/${kids.length}</span>`:""}
   ${i.due_date&&!done?`<span class="due${late?" late":""}" title="Due ${esc(fmtDate(i.due_date))}">${late?"Overdue":esc(fmtDate(i.due_date))}</span>`:""}${avatar(i.assignee_id)}</div></article>`;
 }
-function renderTabs(){
-  $("#tabs").innerHTML=spaces.map(s=>`<button class="tab" role="tab" type="button" data-space="${esc(s.id)}" aria-selected="${s.id===space}">${esc(s.name)}</button>`).join("");
+function renderSide(){
+  const nv=(attr,val,label,on,extra)=>`<button class="nv" type="button" ${attr}="${esc(val)}" aria-current="${on?"true":"false"}"><span class="grow" title="${esc(label)}">${esc(label)}</span>${extra||""}</button>`;
+  const isDef=k=>mode==="filter"&&cur?.kind==="def"&&cur.key===k,isSaved=id=>mode==="filter"&&cur?.kind==="saved"&&cur.id===id;
+  const byName=(a,b)=>a.name.localeCompare(b.name),starred=savedFilters.filter(f=>stars.has(f.id)).sort(byName),rest=savedFilters.filter(f=>!stars.has(f.id)).sort(byName);
+  const sv=f=>nv("data-saved",f.id,f.name,isSaved(f.id),f.owner_id!==me?.id?`<small title="Saved by ${esc(P(f.owner_id)?.display_name||"a teammate")}">${esc(initials(P(f.owner_id)?.display_name))}</small>`:"");
+  $("#side").innerHTML=nv("data-def","mine","For you",isDef("mine"))+
+    `<h3>Spaces</h3>`+spaces.map(s=>nv("data-space",s.id,s.name,mode==="space"&&s.id===space)).join("")+
+    `<h3>Filters</h3>`+nv("data-def","search","Search work items",isDef("search"))+
+    (starred.length?`<h3>Starred</h3>`+starred.map(sv).join(""):"")+
+    (rest.length?`<h3>Saved filters</h3>`+rest.map(sv).join(""):"")+
+    `<h3>Default filters</h3>`+DEFS.slice(1).map(d=>nv("data-def",d[0],d[1],isDef(d[0]))).join("");
+}
+function matches(i){
+  const st=S(i.status_id),now=Date.now(),within=(t,d)=>t&&now-Date.parse(t)<=Number(d)*864e5;
+  if(F.space&&i.space_id!==F.space)return false;
+  if(F.assignee&&(F.assignee==="me"?i.assignee_id!==me?.id:F.assignee==="none"?!!i.assignee_id:i.assignee_id!==F.assignee))return false;
+  if(F.type&&T(i.type_id)?.name!==F.type)return false;
+  if(F.status&&st?.name!==F.status)return false;
+  if(F.res&&((st?.category==="done")!==(F.res==="done")))return false;
+  if(F.dept&&(F.dept==="none"?(i.departments||[]).length>0:!(i.departments||[]).includes(F.dept)))return false;
+  if(F.pri&&i.priority!==Number(F.pri))return false;
+  if(F.rep==="me"&&i.reporter_id!==me?.id)return false;
+  if(F.created&&!within(i.created_at,F.created))return false;
+  if(F.updated&&!within(i.updated_at,F.updated))return false;
+  if(F.resolved&&!within(i.resolved_at,F.resolved))return false;
+  if(F.viewed&&!viewed.includes(i.id))return false;
+  if(F.q&&!(i.key+" "+i.title+" "+(P(i.assignee_id)?.display_name||"")+" "+(i.departments||[]).join(" ")).toLowerCase().includes(F.q))return false;
+  return true;
+}
+function setOpts(sel,opts,val){const el=$(sel);el.innerHTML=opts.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join("");el.value=opts.some(o=>o[0]===val)?val:"";el.classList.toggle("on",!!el.value)}
+function renderFilter(){
+  const all=[...items.values()].filter(i=>!i.deleted_at),inSp=x=>!F.space||x.space_id===F.space,uniq=a=>[...new Set(a)];
+  setOpts("#xSpace",[["","All spaces"],...spaces.map(s=>[s.id,s.name])],F.space);F.space=$("#xSpace").value;
+  const asg=new Set(all.map(i=>i.assignee_id).filter(Boolean));
+  setOpts("#xAssignee",[["","Any assignee"],["me","Assigned to me"],["none","Unassigned"],...[...people.values()].filter(p=>p.user_id||asg.has(p.id)).sort((a,b)=>(!!b.user_id-!!a.user_id)||a.display_name.localeCompare(b.display_name)).map(p=>[p.id,p.display_name])],F.assignee);
+  setOpts("#xType",[["","Any type"],...uniq(types.filter(inSp).map(t=>t.name)).sort().map(n=>[n,n])],F.type);
+  setOpts("#xStatus",[["","Any status"],...uniq(statuses.filter(inSp).sort((a,b)=>a.position-b.position).map(s=>s.name)).map(n=>[n,n])],F.status);
+  setOpts("#xRes",[["","Any resolution"],["open","Unresolved"],["done","Resolved"]],F.res);
+  const dc={};all.filter(inSp).forEach(i=>(i.departments||[]).forEach(d=>dc[d]=1));
+  setOpts("#xDept",[["","Any department"],["none","No department"],...Object.keys(dc).sort().map(d=>[d,d])],F.dept);
+  setOpts("#xPri",[["","Any priority"],...[1,2,3,4,5].map(n=>[String(n),PRI[n][0]])],F.pri);
+  setOpts("#xRep",[["","Any reporter"],["me","Reported by me"]],F.rep);
+  const win=l=>[["",l+": any time"],["1",l+" in the last day"],["7",l+" in the last 7 days"],["30",l+" in the last 30 days"]];
+  setOpts("#xCreated",win("Created"),F.created);setOpts("#xUpdated",win("Updated"),F.updated);setOpts("#xResolved",win("Resolved"),F.resolved);
+  document.querySelectorAll("#fbar select[data-f]").forEach(el=>F[el.dataset.f]=el.value);
+  const more=moreOpen||!!(F.rep||F.created||F.updated||F.resolved);$("#xMore").hidden=!more;$("#xMoreBtn").setAttribute("aria-expanded",String(more));
+  const sf=cur?.kind==="saved"?savedFilters.find(f=>f.id===cur.id):null;
+  $("#xTitle").textContent=sf?sf.name:cur?.kind==="def"?(cur.key==="mine"?"For you":DEFS.find(d=>d[0]===cur.key)?.[1]||"Search work items"):"Search work items";
+  const st=$("#xStar");st.hidden=!sf;if(sf){const on=stars.has(sf.id);st.textContent=on?"★":"☆";st.setAttribute("aria-pressed",String(on));st.setAttribute("aria-label",on?"Remove star":"Star this filter");st.title=on?"Remove star":"Star this filter"}
+  $("#xDel").hidden=!(sf&&(sf.owner_id===me?.id||me?.role==="admin"));
+  $("#xSave").textContent=sf&&sf.owner_id===me?.id?"Save changes":"Save filter";
+  const rows=all.filter(matches);
+  $("#xCount").textContent=`${rows.length} item${rows.length===1?"":"s"}`+(F.viewed?" · opened on this device":"");
+  $("#stats").innerHTML=`<span><b>${rows.length}</b>matching</span>`;
+  $("#main").innerHTML=listHTML(rows);
+}
+const sortVal=(i,k)=>k==="key"?i.space_id+String(i.number).padStart(7,"0"):k==="status"?(S(i.status_id)?.position??0):k==="assignee"?(P(i.assignee_id)?.display_name||"~"):k==="due"?(i.due_date||"9999"):k==="updated"?i.updated_at:k==="priority"?i.priority:k==="title"?i.title.toLowerCase():i.rank;
+function listHTML(list){
+  const rows=list.slice().sort((a,b)=>{const x=sortVal(a,sortKey),y=sortVal(b,sortKey);return (x<y?-1:x>y?1:0)*sortDir||byRank(a,b)});
+  const th=(k,l)=>`<th scope="col" aria-sort="${sortKey===k?(sortDir>0?"ascending":"descending"):"none"}"><button type="button" data-sort="${k}">${l}${sortKey===k?(sortDir>0?" ▲":" ▼"):""}</button></th>`;
+  return `<div class="tablewrap"><table class="grid"><thead><tr>${th("key","Key")}${th("title","Work")}${th("assignee","Assignee")}${th("priority","Priority")}${th("status","Status")}<th scope="col">Departments</th>${th("due","Due date")}${th("updated","Updated")}</tr></thead><tbody>`+
+    rows.slice(0,listShown).map(i=>{const st=S(i.status_id),done=st?.category==="done",late=i.due_date&&!done&&i.due_date<today();
+      const opts=statuses.filter(x=>x.space_id===i.space_id).sort((a,b)=>a.position-b.position).map(x=>`<option value="${esc(x.id)}"${x.id===i.status_id?" selected":""}>${esc(x.name)}</option>`).join("");
+      return `<tr data-id="${esc(i.id)}" class="${done?"done":""}" tabindex="0"><td class="n k">${esc(i.key)}</td><td class="t">${esc(i.title)}${(T(i.type_id)?.level??0)<0?` <span class="small">${esc(T(i.type_id).name)}</span>`:""}</td><td class="n">${P(i.assignee_id)?esc(P(i.assignee_id).display_name):'<span class="small">Unassigned</span>'}</td><td class="n"><span class="pri" style="--p:${PRI[i.priority][1]}">${PRI[i.priority][0]}</span></td><td class="n"><select class="stsel" data-st="${esc(i.id)}" data-cat="${esc(st?.category||"todo")}" aria-label="Status of ${esc(i.key)}">${opts}</select></td><td class="small">${esc((i.departments||[]).join(", "))||"None"}</td><td class="n"><span class="due${late?" late":""}">${esc(fmtDate(i.due_date))||'<span class="small">None</span>'}</span></td><td class="n small">${esc(fmtDate(i.updated_at))}</td></tr>`}).join("")+
+    `</tbody></table>${rows.length>listShown?`<button class="btn ghost more" type="button" data-act="morelist">Show ${Math.min(200,rows.length-listShown)} more of ${rows.length-listShown}</button>`:""}${rows.length?"":`<p class="empty">Nothing matches these filters.</p>`}</div>`;
+}
+function openFilter(c){
+  const q=c.kind==="def"?DEFS.find(d=>d[0]===c.key)?.[2]:savedFilters.find(f=>f.id===c.id)?.query;if(!q)return;
+  mode="filter";cur=c;F={...BLANK};for(const k of Object.keys(BLANK))if(typeof q[k]===typeof BLANK[k])F[k]=q[k];
+  moreOpen=false;sortKey=q.viewed?"updated":"priority";sortDir=q.viewed?-1:1;listShown=200;
+  $("#xq").value=F.q;$("#xName").value=c.kind==="saved"?savedFilters.find(f=>f.id===c.id).name:"";render();
+}
+async function loadFilters(){
+  const [f,s]=await Promise.all([sb.from("filters").select("id,owner_id,name,query"),sb.from("filter_stars").select("filter_id")]);
+  if(!f.error)savedFilters=f.data;if(!s.error)stars=new Set(s.data.map(x=>x.filter_id));
 }
 function renderTools(){
   const sel=$("#who"),cur=who;
@@ -337,7 +455,9 @@ function renderStats(){
 }
 function render(){
   if(!space){$("#main").innerHTML="";return}
-  renderTabs();renderTools();renderStats();
+  renderSide();const fm=mode==="filter";$(".tools").hidden=fm;$("#fbar").hidden=!fm;
+  if(fm){renderFilter();return}
+  renderTools();renderStats();
   document.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===view)));
   const list=filtered();
   if(view==="board"){
@@ -349,13 +469,7 @@ function render(){
       <div class="list">${col.map(cardHTML).join("")||`<p class="empty">Drag a card here.</p>`}${s.category==="done"&&total>doneShown?`<button class="btn ghost sm more" type="button" data-act="more">Show ${Math.min(30,total-doneShown)} more of ${total-doneShown}</button>`:""}</div></section>`;
     }).join("")+`</div>`;
   }else{
-    const val=(i,k)=>k==="key"?i.number:k==="status"?(S(i.status_id)?.position??0):k==="assignee"?(P(i.assignee_id)?.display_name||"~"):k==="due"?(i.due_date||"9999"):k==="updated"?i.updated_at:k==="priority"?i.priority:k==="title"?i.title.toLowerCase():i.rank;
-    const rows=list.slice().sort((a,b)=>{const x=val(a,sortKey),y=val(b,sortKey);return (x<y?-1:x>y?1:byRank(a,b))*sortDir});
-    const th=(k,l)=>`<th scope="col"><button type="button" data-sort="${k}">${l}${sortKey===k?(sortDir>0?" ▲":" ▼"):""}</button></th>`;
-    $("#main").innerHTML=`<div class="tablewrap"><table class="grid glassy"><thead><tr>${th("key","Key")}${th("title","Title")}${th("status","Status")}${th("assignee","Assignee")}${th("priority","Priority")}<th scope="col">Departments</th>${th("due","Due")}${th("updated","Updated")}</tr></thead><tbody>`+
-      rows.slice(0,listShown).map(i=>{const st=S(i.status_id),done=st?.category==="done",late=i.due_date&&!done&&i.due_date<today();
-        return `<tr data-id="${esc(i.id)}" class="${done?"done":""}" tabindex="0"><td class="n k">${esc(i.key)}</td><td class="t">${esc(i.title)}${(T(i.type_id)?.level??0)<0?` <span class="small">${esc(T(i.type_id).name)}</span>`:""}</td><td class="n">${esc(st?.name||"")}</td><td class="n">${P(i.assignee_id)?esc(P(i.assignee_id).display_name):'<span class="small">Unassigned</span>'}</td><td class="n"><span class="pri" style="--p:${PRI[i.priority][1]}">${PRI[i.priority][0]}</span></td><td class="small">${esc((i.departments||[]).join(", "))}</td><td class="n"><span class="due${late?" late":""}">${esc(fmtDate(i.due_date))}</span></td><td class="n small">${esc(fmtDate(i.updated_at))}</td></tr>`}).join("")+
-      `</tbody></table>${rows.length>listShown?`<button class="btn ghost more" type="button" data-act="morelist">Show ${Math.min(200,rows.length-listShown)} more of ${rows.length-listShown}</button>`:""}${rows.length?"":`<p class="empty">Nothing matches these filters.</p>`}</div>`;
+    $("#main").innerHTML=listHTML(list);
   }
 }
 function banner(t){const b=$("#banner");b.textContent=t||"";b.hidden=!t}
@@ -401,12 +515,40 @@ $("#main").addEventListener("click",e=>{
   if(e.target.closest("[data-act=more]")){doneShown+=30;render();return}
   if(e.target.closest("[data-act=morelist]")){listShown+=200;render();return}
   const sbtn=e.target.closest("[data-sort]");if(sbtn){const k=sbtn.dataset.sort;sortDir=sortKey===k?-sortDir:1;sortKey=k;render();return}
-  if(e.target.closest("a"))return;
+  if(e.target.closest("a,select"))return;
   const c=e.target.closest(".cardx,[data-id]");if(c&&!e.target.closest(".lane h2"))openItem(c.dataset.id);
 });
 $("#main").addEventListener("keydown",e=>{if(e.key==="Enter"){const r=e.target.closest("tr[data-id]");if(r)openItem(r.dataset.id)}});
-$("#tabs").addEventListener("click",e=>{const b=e.target.closest("[data-space]");if(b)switchSpace(b.dataset.space)});
-document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{view=b.dataset.view;try{localStorage.setItem("tl-view",view)}catch(e){}render()});
+$("#main").addEventListener("change",e=>{const s=e.target.closest("[data-st]");if(!s)return;const it=items.get(s.dataset.st);if(it&&it.status_id!==s.value)save(it.id,{status_id:s.value},`${it.key} moved to ${S(s.value)?.name||""}`)});
+$("#side").addEventListener("click",e=>{const b=e.target.closest("[data-space],[data-def],[data-saved]");if(!b)return;
+  if(b.dataset.space)switchSpace(b.dataset.space);else if(b.dataset.def)openFilter({kind:"def",key:b.dataset.def});else openFilter({kind:"saved",id:b.dataset.saved});
+  if(innerWidth<=900)document.body.classList.add("noside")});
+$("#menuBtn").onclick=()=>document.body.classList.toggle("noside");
+if(innerWidth<=900)document.body.classList.add("noside");
+$("#xq").addEventListener("input",e=>{F.q=e.target.value.trim().toLowerCase();render()});
+$("#fbar").addEventListener("change",e=>{const el=e.target.closest("select[data-f]");if(!el)return;F[el.dataset.f]=el.value;listShown=200;render()});
+$("#xMoreBtn").onclick=()=>{moreOpen=$("#xMore").hidden;render()};
+$("#xClear").onclick=()=>{F={...BLANK};moreOpen=false;$("#xq").value="";render()};
+$("#xSave").onclick=async()=>{
+  const name=$("#xName").value.trim();if(!name){toast("Give the filter a name first.");$("#xName").focus();return}
+  const query=Object.fromEntries(Object.entries(F).filter(([,v])=>v));
+  const own=cur?.kind==="saved"?savedFilters.find(f=>f.id===cur.id&&f.owner_id===me.id):null,b=$("#xSave");b.disabled=true;
+  const r=own?await sb.from("filters").update({name,query}).eq("id",own.id).select("id,owner_id,name,query").single():await sb.from("filters").insert({name,query}).select("id,owner_id,name,query").single();
+  b.disabled=false;if(r.error){fail(r.error,"The filter wasn't saved.");return}
+  savedFilters=savedFilters.filter(f=>f.id!==r.data.id).concat(r.data);cur={kind:"saved",id:r.data.id};toast(`Filter ${name} saved`);render();
+};
+$("#xStar").onclick=async()=>{
+  if(cur?.kind!=="saved")return;const id=cur.id,on=stars.has(id);
+  const r=on?await sb.from("filter_stars").delete().eq("filter_id",id).eq("person_id",me.id):await sb.from("filter_stars").insert({filter_id:id});
+  if(r.error){fail(r.error);return}on?stars.delete(id):stars.add(id);render();
+};
+$("#xDel").onclick=async()=>{
+  const f=cur?.kind==="saved"&&savedFilters.find(x=>x.id===cur.id);if(!f)return;
+  const {error}=await sb.from("filters").delete().eq("id",f.id);if(error){fail(error);return}
+  savedFilters=savedFilters.filter(x=>x.id!==f.id);stars.delete(f.id);cur={kind:"def",key:"search"};$("#xName").value="";render();
+  toast(`Filter ${f.name} deleted`,async()=>{const r=await sb.from("filters").insert({id:f.id,name:f.name,query:f.query}).select("id,owner_id,name,query").single();if(r.error)fail(r.error);else{savedFilters.push(r.data);render()}});
+};
+document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{view=b.dataset.view;views[space]=view;try{localStorage.setItem("tl-views",JSON.stringify(views))}catch(e){}render()});
 $("#q").addEventListener("input",e=>{query=e.target.value.trim().toLowerCase();render()});
 $("#who").addEventListener("change",e=>{who=e.target.value;render()});
 $("#subs").addEventListener("change",e=>{showSubs=e.target.checked;render()});
@@ -424,6 +566,7 @@ function fillSelects(spaceId,it){
 function fieldRow(k,v){return `<div class="kv"><input class="fk" value="${esc(k)}" maxlength="80" aria-label="Field name"><input class="fv" value="${esc(v)}" maxlength="5000" aria-label="Field value"><button class="btn ghost sm" type="button" data-act="rmfield" aria-label="Remove field">Remove</button></div>`}
 async function openItem(id){
   const it=items.get(id);if(!it)return;
+  viewed=[id,...viewed.filter(x=>x!==id)].slice(0,50);try{localStorage.setItem("tl-viewed",JSON.stringify(viewed))}catch(e){}
   editing={...it};detail={comments:[],attachments:[],events:[],links:[],fields:{},description:""};
   fillSelects(it.space_id,it);
   $("#dKey").textContent=it.key;$("#dType").textContent=T(it.type_id)?.name||"";$("#dMeta").textContent="";
@@ -593,7 +736,7 @@ async function loadSpace(id){
 }
 async function switchSpace(id){
   if(!spaces.some(s=>s.id===id))return;
-  space=id;dept="All";doneShown=15;listShown=200;try{localStorage.setItem("tl-space",id)}catch(e){}
+  mode="space";cur=null;space=id;dept="All";doneShown=15;listShown=200;sortKey="rank";sortDir=1;view=views[id]==="list"?"list":"board";try{localStorage.setItem("tl-space",id)}catch(e){}
   render();
   if(!loaded.has(id)){banner("Loading "+(spaces.find(s=>s.id===id)?.name||"")+"…");try{await loadSpace(id);banner("")}catch(e){banner("");fail(e,"The space didn't load.")}}
   render();
@@ -674,10 +817,10 @@ async function start(){
   $("#gate").hidden=true;document.body.classList.remove("locked");
   $("#meName").textContent=me.display_name;$("#meAv").textContent=initials(me.display_name);$("#meAv").style.setProperty("--a",avColor(me.id));
   $("#teamBtn").hidden=me.role!=="admin";
-  try{view=localStorage.getItem("tl-view")==="list"?"list":"board"}catch(e){}
   if(!spaces.length){banner("No spaces yet. The Jira import hasn't run.");return}
   let s=null;try{s=localStorage.getItem("tl-space")}catch(e){}
-  subscribe();
+  subscribe();banner("Loading the board…");
+  await Promise.all([...spaces.map(x=>loadSpace(x.id).catch(()=>{})),loadFilters().catch(()=>{})]);banner("");
   await switchSpace(spaces.some(x=>x.id===s)?s:spaces[0].id);
   const m=await sb.from("board_meta").select("value").eq("key","refresh").maybeSingle();
   const v=m.data&&m.data.value;$("#refreshed").textContent=v&&v.last_refreshed?"Himanshu's feed refreshed "+v.last_refreshed:"";

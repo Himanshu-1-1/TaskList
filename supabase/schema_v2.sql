@@ -486,3 +486,30 @@ alter table public.attachments add constraint attachments_path_check check (leng
 -- Board notes (last feed refresh, last import) are readable by every member.
 drop policy if exists board_meta_members on public.board_meta;
 create policy board_meta_members on public.board_meta for select to authenticated using (public.is_member());
+
+-- Saved filters: every member sees them, the owner (or an admin) changes them; stars are personal.
+create table if not exists public.filters (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null default public.me() references public.people(id) on delete cascade,
+  name text not null check (length(btrim(name)) between 1 and 80),
+  query jsonb not null default '{}' check (jsonb_typeof(query) = 'object' and length(query::text) <= 4000),
+  created_at timestamptz not null default now()
+);
+create table if not exists public.filter_stars (
+  filter_id uuid not null references public.filters(id) on delete cascade,
+  person_id uuid not null default public.me() references public.people(id) on delete cascade,
+  primary key (filter_id, person_id)
+);
+alter table public.filters enable row level security;
+alter table public.filter_stars enable row level security;
+drop policy if exists filters_read on public.filters;
+create policy filters_read on public.filters for select to authenticated using (public.is_member());
+drop policy if exists filters_insert on public.filters;
+create policy filters_insert on public.filters for insert to authenticated with check (public.is_member() and owner_id = public.me());
+drop policy if exists filters_update on public.filters;
+create policy filters_update on public.filters for update to authenticated using (owner_id = public.me()) with check (owner_id = public.me());
+drop policy if exists filters_delete on public.filters;
+create policy filters_delete on public.filters for delete to authenticated using (owner_id = public.me() or public.is_admin());
+drop policy if exists filter_stars_own on public.filter_stars;
+create policy filter_stars_own on public.filter_stars for all to authenticated using (person_id = public.me()) with check (person_id = public.me());
+revoke all on public.filters, public.filter_stars from anon;
