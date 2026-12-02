@@ -227,7 +227,7 @@ select option:checked{background:#2B6FD4;color:#fff}
     <select data-f="res" id="xRes" aria-label="Resolution"></select><select data-f="dept" id="xDept" aria-label="Department"></select>
     <select data-f="pri" id="xPri" aria-label="Priority"></select>
     <button class="btn ghost sm" type="button" id="xMoreBtn" aria-expanded="false" aria-controls="xMore">More filters</button><button class="btn ghost sm" type="button" id="xClear">Clear filters</button></div>
-  <div class="frow" id="xMore" hidden><select data-f="rep" id="xRep" aria-label="Reporter"></select><select data-f="created" id="xCreated" aria-label="Created"></select>
+  <div class="frow" id="xMore" hidden><select data-f="nstatus" id="xNStatus" aria-label="Status is not"></select><select data-f="rep" id="xRep" aria-label="Reporter"></select><select data-f="created" id="xCreated" aria-label="Created"></select>
     <select data-f="updated" id="xUpdated" aria-label="Updated"></select><select data-f="resolved" id="xResolved" aria-label="Resolved"></select></div>
 </div>
 <p class="banner glassy" id="banner" hidden></p>
@@ -323,8 +323,9 @@ let editing=null,detail=null,undo=null,dragId=null,channel=null,cmtChannel=null;
 const queue=new Map();
 const TEAM=["hemang","mack","himanshu","shruti","bilal"];
 const isTeam=p=>(!!p.user_id&&p.role!=="none")||TEAM.includes(p.name_key);
-const BLANK={q:"",space:"",assignee:"",type:"",status:"",res:"",dept:"",pri:"",rep:"",created:"",updated:"",resolved:"",viewed:false};
+const BLANK={q:"",space:"",assignee:"",type:"",status:"",res:"",dept:"",pri:"",rep:"",created:"",updated:"",resolved:"",nstatus:"",viewed:false};
 const DEFS=[["search","Search work items",{}],["mine","My open work items",{assignee:"me",res:"open"}],["reported","Reported by me",{rep:"me"}],["all","All work items",{}],["open","Open work items",{res:"open"}],["done","Done work items",{res:"done"}],["viewed","Viewed recently",{viewed:true}],["created","Created recently",{created:"7"}],["resolved","Resolved recently",{resolved:"7"}],["updated","Updated recently",{updated:"7"}]];
+let defsShut=false;try{defsShut=localStorage.getItem("tl-defs")==="0"}catch(e){}
 let mode="space",F={...BLANK},cur=null,savedFilters=[],stars=new Set(),moreOpen=false,views={},viewed=[];
 try{views=JSON.parse(localStorage.getItem("tl-views")||"{}")||{}}catch(e){}
 try{viewed=JSON.parse(localStorage.getItem("tl-viewed")||"[]")||[]}catch(e){}
@@ -372,7 +373,7 @@ function renderSide(){
     `<h3>Filters</h3>`+nv("data-def","search","Search work items",isDef("search"))+
     (starred.length?`<h3>Starred</h3>`+starred.map(sv).join(""):"")+
     (rest.length?`<h3>Saved filters</h3>`+rest.map(sv).join(""):"")+
-    `<h3>Default filters</h3>`+DEFS.slice(1).map(d=>nv("data-def",d[0],d[1],isDef(d[0]))).join("");
+    `<button class="nv" type="button" data-toggle="defs" aria-expanded="${!defsShut}"><span class="grow">${defsShut?"▸":"▾"} Default filters</span></button>`+(defsShut?"":DEFS.slice(1).map(d=>nv("data-def",d[0],d[1],isDef(d[0]))).join(""));
 }
 function matches(i){
   const st=S(i.status_id),now=Date.now(),within=(t,d)=>t&&now-Date.parse(t)<=Number(d)*864e5;
@@ -380,6 +381,7 @@ function matches(i){
   if(F.assignee&&(F.assignee==="me"?i.assignee_id!==me?.id:F.assignee==="none"?!!i.assignee_id:i.assignee_id!==F.assignee))return false;
   if(F.type&&T(i.type_id)?.name!==F.type)return false;
   if(F.status&&st?.name!==F.status)return false;
+  if(F.nstatus&&F.nstatus.split("|").includes(st?.name))return false;
   if(F.res&&((st?.category==="done")!==(F.res==="done")))return false;
   if(F.dept&&(F.dept==="none"?(i.departments||[]).length>0:!(i.departments||[]).includes(F.dept)))return false;
   if(F.pri&&i.priority!==Number(F.pri))return false;
@@ -399,6 +401,8 @@ function renderFilter(){
   setOpts("#xAssignee",[["","Any assignee"],["me","Assigned to me"],["none","Unassigned"],...[...people.values()].filter(isTeam).sort((a,b)=>(!!b.user_id-!!a.user_id)||a.display_name.localeCompare(b.display_name)).map(p=>[p.id,p.display_name])],F.assignee);
   setOpts("#xType",[["","Any type"],...uniq(types.filter(inSp).map(t=>t.name)).sort().map(n=>[n,n])],F.type);
   setOpts("#xStatus",[["","Any status"],...uniq(statuses.filter(inSp).sort((a,b)=>a.position-b.position).map(s=>s.name)).map(n=>[n,n])],F.status);
+  const sn=uniq(statuses.filter(inSp).sort((a,b)=>a.position-b.position).map(s=>s.name));
+  setOpts("#xNStatus",[["","Status is not: none"],...sn.map(n=>[n,"Status is not "+n]),...(F.nstatus.includes("|")?[[F.nstatus,"Status is not "+F.nstatus.split("|").join(", ")]]:[])],F.nstatus);
   setOpts("#xRes",[["","Any resolution"],["open","Unresolved"],["done","Resolved"]],F.res);
   const dc={};all.filter(inSp).forEach(i=>(i.departments||[]).forEach(d=>dc[d]=1));
   setOpts("#xDept",[["","Any department"],["none","No department"],...Object.keys(dc).sort().map(d=>[d,d])],F.dept);
@@ -407,9 +411,9 @@ function renderFilter(){
   const win=l=>[["",l+": any time"],["1",l+" in the last day"],["7",l+" in the last 7 days"],["30",l+" in the last 30 days"]];
   setOpts("#xCreated",win("Created"),F.created);setOpts("#xUpdated",win("Updated"),F.updated);setOpts("#xResolved",win("Resolved"),F.resolved);
   document.querySelectorAll("#fbar select[data-f]").forEach(el=>F[el.dataset.f]=el.value);
-  const more=moreOpen||!!(F.rep||F.created||F.updated||F.resolved);$("#xMore").hidden=!more;$("#xMoreBtn").setAttribute("aria-expanded",String(more));
+  const more=moreOpen||!!(F.nstatus||F.rep||F.created||F.updated||F.resolved);$("#xMore").hidden=!more;$("#xMoreBtn").setAttribute("aria-expanded",String(more));
   const sf=cur?.kind==="saved"?savedFilters.find(f=>f.id===cur.id):null;
-  $("#xTitle").textContent=sf?sf.name:cur?.kind==="def"?(cur.key==="mine"?"For you":DEFS.find(d=>d[0]===cur.key)?.[1]||"Search work items"):"Search work items";
+  $("#xTitle").textContent=sf?sf.name:cur?.kind==="def"?(DEFS.find(d=>d[0]===cur.key)?.[1]||"Search work items"):"Search work items";
   const st=$("#xStar");st.hidden=!sf;if(sf){const on=stars.has(sf.id);st.textContent=on?"★":"☆";st.setAttribute("aria-pressed",String(on));st.setAttribute("aria-label",on?"Remove star":"Star this filter");st.title=on?"Remove star":"Star this filter"}
   $("#xDel").hidden=!(sf&&(sf.owner_id===me?.id||me?.role==="admin"));
   $("#xSave").textContent=sf&&sf.owner_id===me?.id?"Save changes":"Save filter";
@@ -522,7 +526,9 @@ $("#main").addEventListener("click",e=>{
 });
 $("#main").addEventListener("keydown",e=>{if(e.key==="Enter"){const r=e.target.closest("tr[data-id]");if(r)openItem(r.dataset.id)}});
 $("#main").addEventListener("change",e=>{const s=e.target.closest("[data-st]");if(!s)return;const it=items.get(s.dataset.st);if(it&&it.status_id!==s.value)save(it.id,{status_id:s.value},`${it.key} moved to ${S(s.value)?.name||""}`)});
-$("#side").addEventListener("click",e=>{const b=e.target.closest("[data-space],[data-def],[data-saved]");if(!b)return;
+$("#side").addEventListener("click",e=>{
+  if(e.target.closest("[data-toggle=defs]")){defsShut=!defsShut;try{localStorage.setItem("tl-defs",defsShut?"0":"1")}catch(err){}renderSide();return}
+  const b=e.target.closest("[data-space],[data-def],[data-saved]");if(!b)return;
   if(b.dataset.space)switchSpace(b.dataset.space);else if(b.dataset.def)openFilter({kind:"def",key:b.dataset.def});else openFilter({kind:"saved",id:b.dataset.saved});
   if(innerWidth<=900)document.body.classList.add("noside")});
 $("#menuBtn").onclick=()=>document.body.classList.toggle("noside");
