@@ -198,6 +198,16 @@ dialog.pane .acts{position:sticky;bottom:-20px;background:#101742;padding:10px 0
 @media(min-width:1180px){body.paneopen .shell{padding-right:544px}}
 .grid tr.sel{background:rgba(58,172,240,.16);box-shadow:inset 3px 0 0 var(--bright)}
 .cardx.sel{border-color:var(--bright)}
+dialog#newDlg{width:min(720px,94vw)}
+.newf .head select{width:auto;min-height:34px;font-size:13.5px;font-weight:600;padding:4px 8px}
+.newf .ntitle{font-size:22px;font-weight:700;border:0;background:none;padding:6px 0;border-radius:0}
+.newf #nDesc{border:0;background:none;padding:4px 0;border-radius:0;min-height:96px}
+.newf .ntitle:focus-visible,.newf #nDesc:focus-visible{outline:0;box-shadow:0 2px 0 var(--focus)}
+.nrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.nrow input,.nrow select{width:auto;min-height:34px;font-size:13.5px;padding:4px 8px;border-radius:9px}
+.nrow #nDept{width:170px}
+.nrow label{display:flex;align-items:center;gap:6px}
+.newf .acts{border-top:1px solid rgba(255,255,255,.1);padding-top:12px;align-items:center}
 [hidden]{display:none!important}
 select option,select optgroup{background:#141B44;color:#F2F4FB}
 select option:checked{background:#2B6FD4;color:#fff}
@@ -209,7 +219,7 @@ select option:checked{background:#2B6FD4;color:#fff}
   <h1 class="mark">True Lean</h1>
   <button class="btn ghost sm" type="button" id="menuBtn" aria-label="Show or hide the menu" aria-controls="side">☰ Menu</button>
   <div class="stats" id="stats" aria-live="polite"></div>
-  <button class="btn pri" id="addBtn" type="button">Add item</button>
+  <button class="btn pri" id="addBtn" type="button">Create</button>
   <div class="me"><span class="av" id="meAv" aria-hidden="true"></span><span class="small" id="meName"></span>
     <button class="btn ghost sm" type="button" id="teamBtn" hidden>Team</button>
     <button class="btn ghost sm" type="button" id="outBtn">Sign out</button></div>
@@ -291,6 +301,18 @@ select option:checked{background:#2B6FD4;color:#fff}
       <button class="btn ghost" type="button" id="cancelBtn">Cancel</button>
       <button class="btn pri" type="submit" id="saveBtn">Save changes</button>
     </div>
+  </form>
+</dialog>
+
+<dialog id="newDlg" aria-label="Create an item">
+  <form class="dlg newf" id="newForm" novalidate>
+    <div class="head"><select id="nSpace" aria-label="Space"></select><select id="nType" aria-label="Type"></select><button class="btn ghost sm x" type="button" id="nClose">Close</button></div>
+    <input class="ntitle" id="nTitle" placeholder="Summary" maxlength="1000" autocomplete="off" aria-label="Summary">
+    <textarea id="nDesc" rows="4" placeholder="Add a description" maxlength="100000" aria-label="Description"></textarea>
+    <div class="nrow"><input id="nDept" list="deptList" placeholder="Departments" maxlength="400" aria-label="Departments, separated by commas"><select id="nAssignee" aria-label="Assignee"></select><select id="nStatus" aria-label="Status"></select>
+      <select id="nPri" aria-label="Priority"><option value="1">Highest</option><option value="2">High</option><option value="3" selected>Medium</option><option value="4">Low</option><option value="5">Lowest</option></select>
+      <label>Start<input type="date" id="nStart"></label><label>Due<input type="date" id="nDue"></label></div>
+    <div class="acts"><label class="check"><input type="checkbox" id="nAnother"> Create another</label><button class="btn pri" type="submit" id="nCreate">Create</button></div>
   </form>
 </dialog>
 
@@ -625,19 +647,34 @@ function renderDetail(){
       `changed ${esc(label(e.field))}${e.old_value?` from <b>${esc(String(e.old_value).slice(0,140))}</b>`:""} to <b>${esc(String(e.new_value??"empty").slice(0,140))}</b>`;
     return `<div><b>${who}</b> ${what} <span>· ${esc(fmtTime(e.at))}${e.source==="jira"?" · in Jira":""}</span></div>`}).join("")||`<p class="small">No changes recorded yet.</p>`;
 }
-function openNew(parent){
-  const sts=spaceStatuses(),firstTodo=sts.find(s=>s.category==="todo")||sts[0];
-  const level=parent?(T(parent.type_id)?.level??0):null;
-  const t=parent?spaceTypes().filter(x=>x.level<level).sort((a,b)=>b.level-a.level)[0]:spaceTypes().find(x=>x.level===0)||spaceTypes()[0];
-  editing={id:null,space_id:space,title:"",status_id:firstTodo?.id,priority:3,assignee_id:me?.id||null,type_id:t?.id,departments:parent?.departments||[],due_date:null,start_date:null,parent_id:parent?.id||null,description:"",fields:{}};
-  detail={comments:[],attachments:[],events:[],links:[],fields:{},description:""};
-  fillSelects(space,editing);
-  $("#dKey").textContent="New item";$("#dType").textContent=spaces.find(s=>s.id===space)?.name||"";$("#dMeta").textContent="";$("#dWho").textContent="";
-  $("#fTitle").value="";$("#fDesc").value="";$("#fStatus").value=editing.status_id;$("#fPri").value="3";$("#fAssignee").value=editing.assignee_id||"";
-  $("#fType").value=editing.type_id;$("#fDept").value=editing.departments.join(", ");$("#fDue").value="";$("#fStart").value="";$("#fParent").value=parent?.key||"";
-  $("#fFields").innerHTML="";["#subSec","#linkSec","#attSec","#cmtSec","#histSec","#delBtn"].forEach(s=>$(s).hidden=true);$("#fieldsSec").hidden=false;
-  const dg=$("#dlg");if(dg.open)dg.close();dg.classList.remove("pane");document.body.classList.remove("paneopen");dg.showModal();$("#fTitle").focus();
+function fillNew(){
+  const sp=$("#nSpace").value,opt=(v,l)=>`<option value="${esc(v)}">${esc(l)}</option>`;
+  const ts=types.filter(t=>t.space_id===sp&&t.level>=0).sort((a,b)=>a.level-b.level||a.name.localeCompare(b.name));
+  $("#nType").innerHTML=ts.map(t=>opt(t.id,t.name)).join("");
+  const sts=statuses.filter(x=>x.space_id===sp).sort((a,b)=>a.position-b.position);
+  $("#nStatus").innerHTML=sts.map(x=>opt(x.id,x.name)).join("");$("#nStatus").value=(sts.find(x=>x.category==="todo")||sts[0])?.id||"";
 }
+function openNew(){
+  $("#nSpace").innerHTML=spaces.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");$("#nSpace").value=mode==="filter"&&F.space?F.space:space;fillNew();
+  $("#nAssignee").innerHTML=`<option value="">Unassigned</option>`+[...people.values()].filter(isTeam).sort((a,b)=>a.display_name.localeCompare(b.display_name)).map(p=>`<option value="${esc(p.id)}">${esc(p.display_name)}</option>`).join("");
+  $("#nAssignee").value=me?.id||"";$("#nTitle").value="";$("#nDesc").value="";$("#nDept").value="";$("#nPri").value="3";$("#nStart").value="";$("#nDue").value="";
+  const all={};for(const i of items.values())(i.departments||[]).forEach(d=>all[d]=1);$("#deptList").innerHTML=Object.keys(all).sort().map(d=>`<option value="${esc(d)}">`).join("");
+  $("#newDlg").showModal();$("#nTitle").focus();
+}
+$("#nSpace").addEventListener("change",fillNew);
+$("#nClose").onclick=()=>$("#newDlg").close();
+$("#newForm").addEventListener("submit",async e=>{
+  e.preventDefault();const title=$("#nTitle").value.trim();if(!title){toast("Give the item a summary.");$("#nTitle").focus();return}
+  const sp=$("#nSpace").value,status_id=$("#nStatus").value;
+  const col=[...items.values()].filter(i=>i.space_id===sp&&!i.deleted_at&&i.status_id===status_id).sort(byRank);
+  const row={space_id:sp,type_id:$("#nType").value,title,description:$("#nDesc").value.trim()||null,status_id,priority:Number($("#nPri").value),assignee_id:$("#nAssignee").value||null,
+    departments:[...new Set($("#nDept").value.split(",").map(x=>x.trim().toUpperCase()).filter(Boolean))].slice(0,12),start_date:$("#nStart").value||null,due_date:$("#nDue").value||null,rank:rankBetween(col.at(-1)?.rank||"",null)};
+  const b=$("#nCreate");b.disabled=true;const {data,error}=await sb.from("items").insert(row).select(ITEM_COLS).single();b.disabled=false;
+  if(error){fail(error,"The item wasn't created.");return}
+  items.set(data.id,data);render();
+  if($("#nAnother").checked){$("#nTitle").value="";$("#nDesc").value="";$("#nTitle").focus()}else $("#newDlg").close();
+  toast(`${data.key} created`,()=>save(data.id,{deleted_at:new Date().toISOString()},`${data.key} removed`));
+});
 function readForm(){
   const title=$("#fTitle").value.trim();
   const departments=[...new Set($("#fDept").value.split(",").map(s=>s.trim().toUpperCase()).filter(Boolean))].slice(0,12);
@@ -676,7 +713,7 @@ $("#closeBtn").onclick=closeDlg;$("#cancelBtn").onclick=closeDlg;
 $("#dlg").addEventListener("cancel",e=>{e.preventDefault();closeDlg()});
 $("#dlg").addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#dlg").classList.contains("pane")){e.preventDefault();closeDlg()}});
 $("#delBtn").onclick=()=>{const it=editing;if(!it?.id)return;closeDlg();save(it.id,{deleted_at:new Date().toISOString()},null).then(()=>toast(`${it.key} deleted`,()=>save(it.id,{deleted_at:null},`${it.key} restored`)))};
-$("#addBtn").onclick=()=>openNew(null);
+$("#addBtn").onclick=()=>openNew();
 $("#addField").onclick=()=>{$("#fFields").insertAdjacentHTML("beforeend",fieldRow("",""));$("#fFields .kv:last-child .fk").focus()};
 $("#dlg").addEventListener("click",async e=>{
   if(e.target.closest("[data-act=rmfield]")){e.target.closest(".kv").remove();return}
