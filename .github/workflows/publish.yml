@@ -1,0 +1,76 @@
+name: Publish task board
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "52 * * * *"  # hourly: picks up the latest tasks-snapshot push within the hour
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Fetch the sealed task snapshot
+        run: |
+          if git fetch --depth=1 origin tasks-snapshot 2>/dev/null && git cat-file -e "FETCH_HEAD:tasks.sealed.json" 2>/dev/null; then
+            git show FETCH_HEAD:tasks.sealed.json > site/tasks.sealed.json
+          else
+            echo "::error::No tasks.sealed.json on the tasks-snapshot branch yet. The sync writes it; nothing is published until then."
+            exit 1
+          fi
+
+      - name: Skip when nothing changed
+        id: same
+        run: |
+          hash=$(sha256sum site/tasks.sealed.json site/index.html scripts/lock_site.mjs | sha256sum | cut -c1-16)
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+          live=$(curl -fsS "https://himanshu-1-1.github.io/TaskList/build.txt" 2>/dev/null || true)
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$live" = "$hash" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Lock the tasks behind the team passcode
+        if: steps.same.outputs.skip != 'true'
+        env:
+          DASH_PASSCODE: ${{ secrets.DASH_PASSCODE }}
+          MAIL_KEY: ${{ secrets.MAIL_KEY }}
+        run: |
+          node scripts/lock_site.mjs site
+          if ls site/*.sealed.json >/dev/null 2>&1; then echo "::error::a sealed file is still in site/"; exit 1; fi
+          echo "${{ steps.same.outputs.hash }}" > site/build.txt
+
+      - uses: actions/configure-pages@v5
+        if: steps.same.outputs.skip != 'true'
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.same.outputs.skip != 'true'
+        with:
+          path: site
+
+    outputs:
+      skip: ${{ steps.same.outputs.skip }}
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,5 @@
+site/tasks.sealed.json
+site/data.lock.json
+site/build.txt
+*.local.json
+node_modules/

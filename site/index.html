@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Himanshu's Task Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a lean ops wall, calm and dense, built for daily use.
+   IDEA: an obeya board seen through glass: frosted cards floating over TLS light.
+   PICTURE: the board itself, first screen, under a glass TLS bar.
+   COLOUR and TYPE: deep TLS navy field with coral, royal, bright blue and crimson light; Archivo.
+   LAYOUT: sticky glass bar, filter row, four columns that snap sideways on phones. */
+:root{color-scheme:dark;
+--bg:#0C1230;--ink:#F2F4FB;--mute:#AEB6CE;--line:rgba(255,255,255,.14);
+--glass:linear-gradient(140deg,rgba(255,255,255,.17),rgba(255,255,255,.06) 55%,rgba(255,255,255,.09));
+--coral:#E84040;--royal:#2B6FD4;--bright:#3AACF0;--crimson:#FF7FA8;--focus:#7FD0FF}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{margin:0;color:var(--ink);font:15px/1.45 Archivo,system-ui,sans-serif;overflow-x:clip;min-height:100vh;background:transparent}
+.sky{position:fixed;inset:-10vmax;z-index:-1;pointer-events:none;
+ background:
+  radial-gradient(38vmax 30vmax at 12% 18%,rgba(232,64,64,.6),transparent 66%),
+  radial-gradient(42vmax 34vmax at 88% 12%,rgba(43,111,212,.75),transparent 66%),
+  radial-gradient(40vmax 34vmax at 72% 92%,rgba(58,172,240,.55),transparent 66%),
+  radial-gradient(36vmax 30vmax at 18% 88%,rgba(139,34,82,.75),transparent 66%),
+  #0C1230;filter:saturate(120%)}
+@media(prefers-reduced-motion:no-preference){.sky{animation:drift 40s ease-in-out infinite alternate}}
+@keyframes drift{to{transform:translate3d(3vmax,-2vmax,0) rotate(4deg) scale(1.05)}}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.glassy{background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%);
+ border:1px solid rgba(255,255,255,.2);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -1px 0 rgba(255,255,255,.06),inset 1px 0 0 rgba(255,255,255,.12),0 12px 32px rgba(3,6,24,.38)}
+.top.glassy{background:linear-gradient(140deg,rgba(12,18,48,.78),rgba(12,18,48,.6) 60%,rgba(255,255,255,.06))}
+.top{position:sticky;top:0;z-index:5;margin:12px max(3vw,12px) 0;border-radius:20px;padding:12px 18px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px}
+.mark{font-weight:800;font-stretch:118%;font-size:22px;letter-spacing:-.01em;color:#FF4D4D;margin:0;text-shadow:0 1px 0 rgba(0,0,0,.35)}
+.mark span{color:#fff;font-weight:500;font-stretch:100%;font-size:15px;margin-left:10px;text-shadow:none}
+.stats{display:flex;flex-wrap:wrap;gap:6px 20px;margin-left:auto;font-size:14px;color:var(--mute)}
+.stats b{color:#fff;font-size:20px;font-weight:700;margin-right:4px;font-variant-numeric:tabular-nums}
+.stats .hot b{color:#FF8A8A}
+.btn{min-height:40px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.08);cursor:pointer;font-weight:600;color:var(--ink)}
+.btn:hover{background:rgba(255,255,255,.14)}
+.btn.pri{background:linear-gradient(180deg,#F25A5A,#D93434);border-color:rgba(255,255,255,.35);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 18px rgba(232,64,64,.4)}
+.btn.ghost{background:transparent}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px max(3vw,12px)}
+.tools input[type=search]{min-height:42px;width:min(320px,100%);padding:0 14px;border-radius:12px;font-size:16px;color:var(--ink)}
+.tools input::placeholder{color:var(--mute)}
+#chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--line);background:rgba(255,255,255,.06);cursor:pointer;font-size:14px;color:var(--ink)}
+.chip[aria-pressed=true]{background:rgba(255,255,255,.92);color:#0C1230;border-color:#fff}
+.note{color:var(--mute);font-size:13px;margin-left:auto}
+.board{display:grid;grid-template-columns:repeat(4,minmax(260px,1fr));gap:14px;padding:0 max(3vw,12px) 48px;align-items:start}
+@media(max-width:1100px){.board{overflow-x:auto;scroll-snap-type:x mandatory;grid-template-columns:repeat(4,minmax(280px,86vw))}.lane{scroll-snap-align:start}}
+.lane{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08);border-radius:22px;padding:12px;min-height:220px;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.lane.over{outline:2px dashed rgba(127,208,255,.8);outline-offset:-5px}
+.lane h2{display:flex;justify-content:space-between;align-items:baseline;margin:2px 6px 12px;font-size:15px;font-weight:700}
+.lane h2 small{color:var(--mute);font-weight:500;font-variant-numeric:tabular-nums}
+.list{display:flex;flex-direction:column;gap:10px;min-height:40px}
+.cardx{position:relative;isolation:isolate;border-radius:16px;padding:12px 12px 12px 14px;cursor:grab;overflow:hidden;
+ background:var(--glass);-webkit-backdrop-filter:blur(20px) saturate(175%);backdrop-filter:blur(20px) saturate(175%);
+ border:1px solid rgba(255,255,255,.22);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.05),inset 3px 0 0 var(--p),0 10px 28px rgba(3,6,24,.4)}
+.cardx::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;
+ background:radial-gradient(120% 70% at 0% 0%,rgba(255,255,255,.22),transparent 45%),radial-gradient(80% 60% at 100% 100%,rgba(255,255,255,.06),transparent 60%)}
+.cardx.p1{border-color:rgba(255,120,120,.55)}
+.cardx.p1::before{content:"";position:absolute;inset:0;z-index:-2;border-radius:inherit;pointer-events:none;
+ background:radial-gradient(90% 120% at 0% 50%,rgba(232,64,64,.34),transparent 65%)}
+@media(prefers-reduced-motion:no-preference){
+ .cardx{transition:transform .18s ease,box-shadow .18s ease}
+ .cardx:hover{transform:translateY(-2px)}
+ .cardx.p1{animation:breathe 3.2s ease-in-out infinite}
+ .cardx.p1::before{animation:glow 3.2s ease-in-out infinite}
+}
+@media(prefers-reduced-motion:reduce){.cardx.p1{box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 3px 0 0 var(--p),0 0 0 1px rgba(232,64,64,.6),0 0 26px rgba(232,64,64,.45)}}
+@keyframes breathe{
+ 0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 3px 0 0 var(--p),0 0 0 1px rgba(232,64,64,.25),0 0 14px rgba(232,64,64,.22),0 10px 28px rgba(3,6,24,.4)}
+ 50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 3px 0 0 var(--p),0 0 0 1px rgba(255,110,110,.8),0 0 36px rgba(232,64,64,.62),0 10px 28px rgba(3,6,24,.4)}}
+@keyframes glow{0%,100%{opacity:.45}50%{opacity:1}}
+.cardx.p1.done{animation:none;border-color:rgba(255,255,255,.18)}.cardx.p1.done::before{display:none}
+.cardx.done{opacity:.62}
+.cardx.dragging{opacity:.35}
+.cardx.drop-above{box-shadow:0 -3px 0 var(--bright),0 10px 28px rgba(3,6,24,.4)}
+.row1{display:flex;gap:10px;align-items:flex-start}
+.row1 input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--bright);cursor:pointer}
+.ttl{flex:1;font-weight:600;font-size:14.5px;line-height:1.38;background:none;border:0;padding:0;text-align:left;cursor:pointer;color:#fff;text-shadow:0 1px 2px rgba(3,6,24,.35)}
+.done .ttl{text-decoration:line-through;color:var(--mute)}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:12.5px;color:var(--mute);align-items:center}
+.pill{padding:2px 9px;border-radius:10px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.12);white-space:nowrap;color:#E3E8F6}
+.pb{font-weight:800;white-space:nowrap;padding:2px 8px;border-radius:10px;color:#fff;background:var(--p);box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+.due{white-space:nowrap}.due.late{color:var(--crimson);font-weight:700}
+.meta a{color:#9FD8FF;white-space:nowrap}
+.empty{color:var(--mute);font-size:13px;padding:16px 6px;text-align:center}
+.more{width:100%;margin-top:10px}
+dialog{border:0;border-radius:22px;padding:0;width:min(560px,94vw);color:var(--ink);
+ background:linear-gradient(150deg,rgba(40,48,92,.82),rgba(18,24,58,.88));-webkit-backdrop-filter:blur(26px) saturate(170%);backdrop-filter:blur(26px) saturate(170%);
+ border:1px solid rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 30px 80px rgba(3,6,24,.6)}
+dialog::backdrop{background:rgba(6,9,28,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.dlg{padding:22px;display:grid;gap:12px}
+.dlg h3{margin:0;font-size:20px;font-weight:700}
+.dlg label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.dlg input,.dlg select,.dlg textarea{min-height:42px;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.08);font-size:16px;color:var(--ink)}
+.dlg select option{color:#0C1230}
+.dlg textarea{min-height:96px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:480px){.two{grid-template-columns:1fr}}
+.acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:4px}
+.acts .del{margin-right:auto;color:var(--crimson)}
+.small{font-size:12.5px;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);padding:10px 16px;border-radius:14px;display:flex;gap:12px;align-items:center;font-size:14px;z-index:9;max-width:92vw}
+.toast[hidden]{display:none}
+.toast button{background:none;border:0;color:#9FD8FF;font-weight:700;cursor:pointer;min-height:32px}
+.banner{margin:0 max(3vw,12px) 12px;padding:10px 14px;border-radius:12px;font-size:14px}
+.banner[hidden]{display:none}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.cardx,.glassy,dialog{background:rgba(30,38,80,.92)}}
+.ro .cardx{cursor:pointer}
+.tick{width:20px;height:20px;flex:none;margin-top:1px;border-radius:6px;border:1.5px solid rgba(255,255,255,.55);display:grid;place-items:center;font-size:13px;font-weight:800;color:#0C1230}
+.done .tick{background:#9FD8FF;border-color:#9FD8FF}
+.edit{color:#9FD8FF;font-size:13px;white-space:nowrap}
+.gate{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;background:rgba(6,9,28,.35)}
+.gate[hidden]{display:none}
+.gate form{width:min(400px,94vw);border-radius:22px;padding:24px;display:grid;gap:12px}
+.gate h2{margin:0;font-size:22px}
+.gate p{margin:0;color:var(--mute);font-size:14px}
+.gate input[type=password]{min-height:46px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.08);font-size:16px;color:var(--ink)}
+.gate label{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute)}
+.gate .msg{min-height:20px;color:#FFB4B4}
+.locked .top .stats,.locked #lockBtn{visibility:hidden}
+.detail dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:14px}
+.detail dt{color:var(--mute)}.detail dd{margin:0;overflow-wrap:anywhere}
+.detail p.notes{margin:0;white-space:pre-wrap;font-size:15px}
+</style>
+</head>
+<body class="ro locked">
+<div class="sky" aria-hidden="true"></div>
+<header class="top glassy">
+  <h1 class="mark">True Lean<span>Himanshu's task board</span></h1>
+  <div class="stats" id="stats" aria-live="polite"></div>
+  <a class="btn pri" id="editLink" href="https://claude.ai/artifact/KCbWMN818xcaoKaLBsCo4M" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Edit on Claude</a>
+  <button class="btn ghost" type="button" id="lockBtn">Lock this device</button>
+</header>
+<div class="tools">
+  <input class="glassy" type="search" id="q" placeholder="Search tasks" aria-label="Search tasks">
+  <div id="chips" role="group" aria-label="Filter by source"></div>
+  <span class="note" id="refreshed"></span>
+</div>
+<p class="banner glassy" id="banner" hidden></p>
+<main class="board" id="board"></main>
+
+<div class="gate" id="gate" hidden>
+  <form class="glassy" id="gateForm">
+    <h2>Team passcode</h2>
+    <p>This board is locked. Enter the team passcode to see Himanshu's tasks.</p>
+    <input id="gatePass" type="password" autocomplete="current-password" spellcheck="false" aria-label="Team passcode">
+    <label><input id="gateRemember" type="checkbox" checked> Keep this device unlocked</label>
+    <button class="btn pri" type="submit">Unlock</button>
+    <p class="msg" id="gateMsg" role="status" aria-live="polite"></p>
+  </form>
+</div>
+
+<dialog id="dlg" aria-labelledby="dTitle">
+  <div class="dlg detail">
+    <h3 id="dTitle"></h3>
+    <dl id="dMeta"></dl>
+    <p class="notes" id="dNotes"></p>
+    <div class="acts"><a class="btn ghost" id="dEdit" href="https://claude.ai/artifact/KCbWMN818xcaoKaLBsCo4M" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Edit on Claude</a><button class="btn pri" type="button" id="dClose">Close</button></div>
+  </div>
+</dialog>
+
+<script>
+{
+const LANES=[["todo","To do"],["doing","In progress"],["blocked","Blocked"],["done","Done"]];
+const SOURCES=["Meeting","Dashboard","Jira","Telegram","Chief of Staff","Manual"];
+const PCOL={1:"var(--coral)",2:"var(--royal)",3:"var(--bright)"};
+const LOCK_KEY="tl-unlock-v1";
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const fmtDate=s=>{if(!s)return"";const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString("en-US",{month:"short",day:"numeric"})};
+const fmtStamp=s=>{if(!s)return"";const d=new Date(s);return isNaN(d)?"":d.toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZone:"Asia/Kolkata"})+" IST"};
+let tasks=[],filter="All",query="",showDone=8;
+
+function sorted(lane){
+  const list=tasks.filter(t=>(t.status||"todo")===lane)
+    .filter(t=>filter==="All"||t.source===filter)
+    .filter(t=>!query||(t.title+" "+(t.notes||"")+" "+(t.from_label||"")).toLowerCase().includes(query));
+  if(lane==="done")return list.sort((a,b)=>(b.done_at||"").localeCompare(a.done_at||""));
+  return list.sort((a,b)=>(a.rank??1e9)-(b.rank??1e9)||(a.priority||3)-(b.priority||3));
+}
+function cardHTML(t){
+  const p=[1,2,3].includes(t.priority)?t.priority:3,late=t.due&&t.status!=="done"&&t.due<today();
+  const link=t.from_url&&/^https:\/\//.test(t.from_url)?`<a href="${esc(t.from_url)}" target="_blank" rel="noopener">${esc(t.from_label||"Open source")}</a>`:(t.from_label?`<span>${esc(t.from_label)}</span>`:"");
+  return `<article class="cardx p${p}${t.status==="done"?" done":""}" data-id="${esc(t.id)}" style="--p:${PCOL[p]}" tabindex="0" role="button" aria-label="Details: ${esc(t.title)}">
+  <div class="row1"><span class="tick" aria-hidden="true">${t.status==="done"?"✓":""}</span><span class="ttl">${esc(t.title)}</span></div>
+  <div class="meta"><span class="pb">P${p}</span><span class="pill">${esc(t.source||"Manual")}</span>${t.due?`<span class="due${late?" late":""}">${late?"Overdue · ":"Due "}${esc(fmtDate(t.due))}</span>`:""}${link}</div></article>`;
+}
+function render(){
+  const open=tasks.filter(t=>t.status!=="done");
+  const p1=open.filter(t=>t.priority===1).length,late=open.filter(t=>t.due&&t.due<today()).length;
+  $("#stats").innerHTML=`<span><b>${open.length}</b>open</span><span class="hot"><b>${p1}</b>P1</span><span class="hot"><b>${late}</b>overdue</span><span><b>${tasks.length-open.length}</b>done</span>`;
+  $("#chips").innerHTML=["All",...SOURCES].map(s=>`<button class="chip" type="button" aria-pressed="${s===filter}" data-src="${esc(s)}">${esc(s)}</button>`).join("");
+  $("#board").innerHTML=LANES.map(([v,l])=>{
+    let list=sorted(v);const total=list.length;if(v==="done")list=list.slice(0,showDone);
+    return `<section class="lane" aria-label="${l}"><h2>${l}<small>${total}</small></h2><div class="list">${list.map(cardHTML).join("")||`<p class="empty">Nothing here.</p>`}</div>${v==="done"&&total>showDone?`<button class="btn ghost more" type="button" data-more>Show ${total-showDone} more</button>`:""}</section>`;
+  }).join("");
+}
+function detail(t){
+  $("#dTitle").textContent=t.title;
+  const rows=[["Status",(LANES.find(l=>l[0]===t.status)||LANES[0])[1]],["Priority","P"+t.priority],["Source",t.source],["Due",fmtDate(t.due)],["Raised",fmtDate(t.raised)],["From",t.from_label],["ID",(t.ids||[]).join(", ")]].filter(r=>r[1]);
+  const dl=$("#dMeta");dl.textContent="";
+  for(const [k,v] of rows){const dt=document.createElement("dt");dt.textContent=k;const dd=document.createElement("dd");dd.textContent=v;dl.append(dt,dd)}
+  if(t.from_url&&/^https:\/\//.test(t.from_url)){const dd=dl.querySelector("dd:nth-of-type("+(rows.findIndex(r=>r[0]==="From")+1)+")");if(dd){const a=document.createElement("a");a.href=t.from_url;a.target="_blank";a.rel="noopener";a.textContent=t.from_label||"Open source";a.style.color="#9FD8FF";dd.textContent="";dd.append(a)}}
+  $("#dNotes").textContent=t.notes||"";
+  $("#dlg").showModal();
+}
+$("#q").addEventListener("input",e=>{query=e.target.value.trim().toLowerCase();render()});
+$("#chips").addEventListener("click",e=>{const b=e.target.closest("[data-src]");if(b){filter=b.dataset.src;render()}});
+$("#board").addEventListener("click",e=>{
+  if(e.target.closest("[data-more]")){showDone+=20;render();return}
+  if(e.target.closest("a"))return;
+  const c=e.target.closest(".cardx");if(c){const t=tasks.find(x=>x.id===c.dataset.id);if(t)detail(t)}
+});
+$("#board").addEventListener("keydown",e=>{if(e.key!=="Enter"&&e.key!==" ")return;const c=e.target.closest(".cardx");if(c){e.preventDefault();const t=tasks.find(x=>x.id===c.dataset.id);if(t)detail(t)}});
+$("#dClose").onclick=()=>$("#dlg").close();
+
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const toB64=bytes=>{let o="";bytes.forEach(b=>{o+=String.fromCharCode(b)});return btoa(o)};
+const store={get(){try{return JSON.parse(localStorage.getItem(LOCK_KEY)||"null")}catch(e){return null}},set(v){try{localStorage.setItem(LOCK_KEY,JSON.stringify(v))}catch(e){}},clear(){try{localStorage.removeItem(LOCK_KEY)}catch(e){}}};
+const deriveKey=async(pass,lock)=>{const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pass),"PBKDF2",false,["deriveBits"]);return new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:b64(lock.salt),iterations:lock.iterations},base,256))};
+const openLock=async(raw32,lock)=>{const key=await crypto.subtle.importKey("raw",raw32,"AES-GCM",false,["decrypt"]);return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(lock.iv)},key,b64(lock.data))))};
+function banner(t){const b=$("#banner");b.textContent=t||"";b.hidden=!t}
+function show(bundle){
+  const board=bundle&&bundle.__BOARD__;const ds=board&&board.datasets;
+  if(!ds||!Array.isArray(ds.tasks)){banner("The task data could not be read. Ask Hemang to run the publish workflow again.");return}
+  tasks=ds.tasks;const m=(ds.board_meta||[])[0]||{};
+  $("#refreshed").textContent=[m.last_refreshed&&("Claude refreshed "+m.last_refreshed),m.synced_at&&("synced "+fmtStamp(m.synced_at))].filter(Boolean).join(" · ");
+  document.body.classList.remove("locked");$("#gate").hidden=true;banner("");render();
+}
+$("#lockBtn").onclick=()=>{store.clear();location.reload()};
+(async()=>{
+  render();
+  let lock=null;
+  try{const r=await fetch("data.lock.json",{cache:"no-store"});if(r.ok)lock=await r.json()}catch(e){}
+  if(!lock||!lock.data){banner("No published tasks yet. The board appears here after the first sync.");return}
+  if(!window.crypto||!crypto.subtle){banner("This browser can't unlock the board (it needs a secure https page).");return}
+  const saved=store.get();
+  if(saved&&saved.key&&saved.salt===lock.salt&&saved.iterations===lock.iterations){try{const k=b64(saved.key);show(await openLock(k,lock));return}catch(e){store.clear()}}
+  $("#gate").hidden=false;$("#gatePass").focus();
+  $("#gateForm").addEventListener("submit",async e=>{
+    e.preventDefault();const pass=$("#gatePass").value,msg=$("#gateMsg"),btn=e.target.querySelector("button");
+    if(!pass){msg.textContent="Enter the passcode.";return}
+    btn.disabled=true;msg.textContent="Unlocking…";
+    try{const k=await deriveKey(pass,lock);const bundle=await openLock(k,lock);
+      if($("#gateRemember").checked)store.set({salt:lock.salt,iterations:lock.iterations,key:toB64(k)});else store.clear();
+      $("#gatePass").value="";msg.textContent="";show(bundle);
+    }catch(err){msg.textContent="That passcode didn't unlock the board. Check it and try again.";$("#gatePass").select()}
+    finally{btn.disabled=false}
+  });
+})();
+}
+</script>
+</body>
+</html>
