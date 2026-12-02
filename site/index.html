@@ -291,6 +291,12 @@ dialog#newDlg{overflow:visible}
 select option,select optgroup{background:#141B44;color:#F2F4FB}
 select option:checked{background:#2B6FD4;color:#fff}
 
+.tog{all:unset;display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:4px 6px;border-radius:16px;font-size:14px;color:var(--mute)}
+.tog:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.tog .tk{width:38px;height:22px;border-radius:11px;background:rgba(12,18,48,.25);position:relative;transition:background .15s}
+.tog .tk i{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .15s}
+.tog[aria-checked=true] .tk{background:#2B6FD4}.tog[aria-checked=true] .tk i{transform:translateX(16px)}
+@media(prefers-reduced-motion:reduce){.tog .tk,.tog .tk i{transition:none}}
 /* Light theme (default). Dark stays available from the header button. */
 html.light{color-scheme:light;--bg:#F3F5FA;--ink:#1B2140;--mute:#5B6480;--line:rgba(12,18,48,.16);--focus:#2B6FD4;--crimson:#C2255C}
 .light .sky{display:none}
@@ -349,7 +355,7 @@ html.light{color-scheme:light;--bg:#F3F5FA;--ink:#1B2140;--mute:#5B6480;--line:r
   <button class="btn pri" id="addBtn" type="button">Create</button>
   <div class="me"><span class="av" id="meAv" aria-hidden="true"></span><span class="small" id="meName"></span>
     <button class="btn ghost sm" type="button" id="teamBtn" hidden>Team</button>
-    <button class="btn ghost sm" type="button" id="themeBtn"></button>
+    <button class="tog" type="button" id="themeBtn" role="switch" aria-checked="false" aria-label="Dark mode" title="Switch between light and dark mode"><span class="tl">☀</span><span class="tk"><i></i></span><span class="tl">☾</span></button>
     <button class="btn ghost sm" type="button" id="outBtn">Sign out</button></div>
 </header>
 <div class="shell">
@@ -772,7 +778,7 @@ $("#side").addEventListener("click",e=>{
   const b=e.target.closest("[data-space],[data-def],[data-saved]");if(!b)return;
   if(b.dataset.space)switchSpace(b.dataset.space);else if(b.dataset.def)openFilter({kind:"def",key:b.dataset.def});else openFilter({kind:"saved",id:b.dataset.saved});
   if(innerWidth<=900)document.body.classList.add("noside")});
-const paintTheme=()=>{$("#themeBtn").textContent=document.documentElement.classList.contains("light")?"Dark mode":"Light mode"};paintTheme();
+const paintTheme=()=>{$("#themeBtn").setAttribute("aria-checked",String(!document.documentElement.classList.contains("light")))};paintTheme();
 $("#themeBtn").onclick=()=>{const l=document.documentElement.classList.toggle("light");try{localStorage.setItem("tl-theme",l?"light":"dark")}catch(e){}paintTheme()};
 $("#menuBtn").onclick=()=>document.body.classList.toggle("noside");
 if(innerWidth<=900)document.body.classList.add("noside");
