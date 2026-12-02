@@ -662,9 +662,9 @@ $("#outBtn").onclick=async()=>{try{await sb.auth.signOut()}catch(e){}location.re
 async function start(){
   const {data:{user}}=await sb.auth.getUser();
   if(!user){showGate();return}
-  if(!user.user_metadata?.pw_set){showGate("","setpw");return}
   try{await loadAll()}catch(e){showGate("The board didn't load: "+(e.message||"check your connection."));return}
   if(!me){showGate("","nomember");return}
+  if(!user.user_metadata?.pw_set){showGate("","setpw");return}
   if(![...people.values()].some(p=>p.role==="admin")){
     const {data}=await sb.rpc("claim_admin");if(data){me.role="admin";people.set(me.id,me);toast("You're the board's admin.")}
   }
