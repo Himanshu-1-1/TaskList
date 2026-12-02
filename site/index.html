@@ -190,6 +190,14 @@ body.noside .sidenav{display:none}
 .stsel{min-height:28px;padding:0 6px;border-radius:7px;font-size:12.5px;font-weight:600;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);color:var(--ink);max-width:150px}
 .stsel[data-cat=doing]{background:rgba(58,172,240,.22);border-color:rgba(58,172,240,.5)}
 .stsel[data-cat=done]{background:rgba(123,224,166,.2);border-color:rgba(123,224,166,.45)}
+dialog.pane{position:fixed;inset:76px 10px 10px auto;margin:0;width:min(520px,calc(100vw - 20px));max-height:none;height:auto;overflow-y:auto;z-index:7;border-radius:16px;background:#101742}
+dialog.pane .cols{grid-template-columns:1fr}
+dialog.pane .cols>.side:last-child{order:-1;grid-template-columns:1fr 1fr;gap:8px 10px}
+dialog.pane .cols>.side:last-child>.small,dialog.pane .cols>.side:last-child>.two{grid-column:1/-1}
+dialog.pane .acts{position:sticky;bottom:-20px;background:#101742;padding:10px 0;margin-bottom:-10px}
+@media(min-width:1180px){body.paneopen .shell{padding-right:544px}}
+.grid tr.sel{background:rgba(58,172,240,.16);box-shadow:inset 3px 0 0 var(--bright)}
+.cardx.sel{border-color:var(--bright)}
 [hidden]{display:none!important}
 select option,select optgroup{background:#141B44;color:#F2F4FB}
 select option:checked{background:#2B6FD4;color:#fff}
@@ -355,7 +363,7 @@ function cardHTML(i){
   const st=S(i.status_id),done=st?.category==="done",p=PRI[i.priority]?i.priority:3,late=i.due_date&&!done&&i.due_date<today();
   const kids=children(i.id),kd=kids.filter(k=>S(k.status_id)?.category==="done").length;
   const parent=i.parent_id?items.get(i.parent_id):null,deps=i.departments||[];
-  return `<article class="cardx${p===1&&!done?" p1":""}${done?" done":""}" draggable="true" data-id="${esc(i.id)}" style="--p:${PRI[p][1]}">
+  return `<article class="cardx${p===1&&!done?" p1":""}${done?" done":""}${editing?.id===i.id?" sel":""}" draggable="true" data-id="${esc(i.id)}" style="--p:${PRI[p][1]}">
   <button class="ttl" type="button" data-act="open" title="${esc(i.title)}">${esc(i.title)}</button>
   <div class="meta"><span class="k">${esc(i.key)}</span>${p!==3?`<span class="pri" title="Priority: ${PRI[p][0]}">${PRI[p][0]}</span>`:""}
   ${deps.length?`<span class="tag" title="${esc(deps.join(", "))}">${esc(deps[0])}${deps.length>1?" +"+(deps.length-1):""}</span>`:""}
@@ -429,7 +437,7 @@ function listHTML(list){
   return `<div class="tablewrap"><table class="grid"><thead><tr>${th("key","Key")}${th("title","Work")}${th("assignee","Assignee")}${th("priority","Priority")}${th("status","Status")}<th scope="col">Departments</th>${th("due","Due date")}${th("updated","Updated")}</tr></thead><tbody>`+
     rows.slice(0,listShown).map(i=>{const st=S(i.status_id),done=st?.category==="done",late=i.due_date&&!done&&i.due_date<today();
       const opts=statuses.filter(x=>x.space_id===i.space_id).sort((a,b)=>a.position-b.position).map(x=>`<option value="${esc(x.id)}"${x.id===i.status_id?" selected":""}>${esc(x.name)}</option>`).join("");
-      return `<tr data-id="${esc(i.id)}" class="${done?"done":""}" tabindex="0"><td class="n k">${esc(i.key)}</td><td class="t">${esc(i.title)}${(T(i.type_id)?.level??0)<0?` <span class="small">${esc(T(i.type_id).name)}</span>`:""}</td><td class="n">${P(i.assignee_id)?esc(P(i.assignee_id).display_name):'<span class="small">Unassigned</span>'}</td><td class="n"><span class="pri" style="--p:${PRI[i.priority][1]}">${PRI[i.priority][0]}</span></td><td class="n"><select class="stsel" data-st="${esc(i.id)}" data-cat="${esc(st?.category||"todo")}" aria-label="Status of ${esc(i.key)}">${opts}</select></td><td class="small">${esc((i.departments||[]).join(", "))||"None"}</td><td class="n"><span class="due${late?" late":""}">${esc(fmtDate(i.due_date))||'<span class="small">None</span>'}</span></td><td class="n small">${esc(fmtDate(i.updated_at))}</td></tr>`}).join("")+
+      return `<tr data-id="${esc(i.id)}" class="${done?"done":""}${editing?.id===i.id?" sel":""}" tabindex="0"><td class="n k">${esc(i.key)}</td><td class="t">${esc(i.title)}${(T(i.type_id)?.level??0)<0?` <span class="small">${esc(T(i.type_id).name)}</span>`:""}</td><td class="n">${P(i.assignee_id)?esc(P(i.assignee_id).display_name):'<span class="small">Unassigned</span>'}</td><td class="n"><span class="pri" style="--p:${PRI[i.priority][1]}">${PRI[i.priority][0]}</span></td><td class="n"><select class="stsel" data-st="${esc(i.id)}" data-cat="${esc(st?.category||"todo")}" aria-label="Status of ${esc(i.key)}">${opts}</select></td><td class="small">${esc((i.departments||[]).join(", "))||"None"}</td><td class="n"><span class="due${late?" late":""}">${esc(fmtDate(i.due_date))||'<span class="small">None</span>'}</span></td><td class="n small">${esc(fmtDate(i.updated_at))}</td></tr>`}).join("")+
     `</tbody></table>${rows.length>listShown?`<button class="btn ghost more" type="button" data-act="morelist">Show ${Math.min(200,rows.length-listShown)} more of ${rows.length-listShown}</button>`:""}${rows.length?"":`<p class="empty">Nothing matches these filters.</p>`}</div>`;
 }
 function openFilter(c){
@@ -493,7 +501,7 @@ async function save(id,patch,msg){
   const run=(queue.get(id)||Promise.resolve()).then(async()=>{
     const {data,error}=await sb.from("items").update(patch).eq("id",id).select(ITEM_COLS).single();
     if(error)throw error;
-    items.set(id,data);if(!editing)render();
+    items.set(id,data);render();
     if(msg)toast(msg,()=>save(id,prev,"Change undone"));
   }).catch(e=>{items.set(id,before);render();fail(e)});
   queue.set(id,run);return run;
@@ -574,8 +582,9 @@ function fillSelects(spaceId,it){
 function fieldRow(k,v){return `<div class="kv"><input class="fk" value="${esc(k)}" maxlength="80" aria-label="Field name"><input class="fv" value="${esc(v)}" maxlength="5000" aria-label="Field value"><button class="btn ghost sm" type="button" data-act="rmfield" aria-label="Remove field">Remove</button></div>`}
 async function openItem(id){
   const it=items.get(id);if(!it)return;
+  if(editing?.id&&editing.id!==id&&isDirty()){toast(`Save or cancel your changes to ${editing.key} first.`);return}
   viewed=[id,...viewed.filter(x=>x!==id)].slice(0,50);try{localStorage.setItem("tl-viewed",JSON.stringify(viewed))}catch(e){}
-  editing={...it};detail={comments:[],attachments:[],events:[],links:[],fields:{},description:""};
+  editing={...it,description:null,fields:{}};detail={comments:[],attachments:[],events:[],links:[],fields:{},description:""};
   fillSelects(it.space_id,it);
   $("#dKey").textContent=it.key;$("#dType").textContent=T(it.type_id)?.name||"";$("#dMeta").textContent="";
   $("#fTitle").value=it.title;$("#fDesc").value="";$("#fStatus").value=it.status_id;$("#fPri").value=String(it.priority);
@@ -584,7 +593,7 @@ async function openItem(id){
   $("#dWho").textContent=[it.reporter_id&&P(it.reporter_id)?"Reported by "+P(it.reporter_id).display_name:"","Created "+fmtTime(it.created_at),"Updated "+fmtTime(it.updated_at)].filter(Boolean).join(" · ");
   $("#fFields").innerHTML="";["#fieldsSec","#subSec","#linkSec","#attSec","#cmtSec","#histSec","#delBtn"].forEach(s=>$(s).hidden=false);
   $("#subSec").hidden=!(types.some(t=>t.space_id===it.space_id&&t.level<(T(it.type_id)?.level??0)));
-  renderDetail();$("#dlg").showModal();
+  renderDetail();const dg=$("#dlg");if(dg.open&&!dg.classList.contains("pane"))dg.close();dg.classList.add("pane");if(!dg.open)dg.show();document.body.classList.add("paneopen");dg.scrollTop=0;render();
   const [d,c,a,ev,l]=await Promise.all([
     sb.from("items").select("description,fields").eq("id",id).single(),
     sb.from("comments").select("id,author_id,body,created_at,edited_at,deleted_at").eq("item_id",id).is("deleted_at",null).order("created_at"),
@@ -627,7 +636,7 @@ function openNew(parent){
   $("#fTitle").value="";$("#fDesc").value="";$("#fStatus").value=editing.status_id;$("#fPri").value="3";$("#fAssignee").value=editing.assignee_id||"";
   $("#fType").value=editing.type_id;$("#fDept").value=editing.departments.join(", ");$("#fDue").value="";$("#fStart").value="";$("#fParent").value=parent?.key||"";
   $("#fFields").innerHTML="";["#subSec","#linkSec","#attSec","#cmtSec","#histSec","#delBtn"].forEach(s=>$(s).hidden=true);$("#fieldsSec").hidden=false;
-  $("#dlg").showModal();$("#fTitle").focus();
+  const dg=$("#dlg");if(dg.open)dg.close();dg.classList.remove("pane");document.body.classList.remove("paneopen");dg.showModal();$("#fTitle").focus();
 }
 function readForm(){
   const title=$("#fTitle").value.trim();
@@ -661,15 +670,17 @@ $("#form").addEventListener("submit",async e=>{
     }
   }finally{btn.disabled=false}
 });
-function closeDlg(){if($("#dlg").open)$("#dlg").close();editing=null;if(cmtChannel){sb.removeChannel(cmtChannel);cmtChannel=null}render()}
+function isDirty(){if(!editing?.id)return false;const r=readForm();if(r.error)return true;return Object.entries(r.patch).some(([k,v])=>JSON.stringify(editing[k]??null)!==JSON.stringify(v??null))}
+function closeDlg(){if($("#dlg").open)$("#dlg").close();document.body.classList.remove("paneopen");editing=null;if(cmtChannel){sb.removeChannel(cmtChannel);cmtChannel=null}render()}
 $("#closeBtn").onclick=closeDlg;$("#cancelBtn").onclick=closeDlg;
 $("#dlg").addEventListener("cancel",e=>{e.preventDefault();closeDlg()});
+$("#dlg").addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#dlg").classList.contains("pane")){e.preventDefault();closeDlg()}});
 $("#delBtn").onclick=()=>{const it=editing;if(!it?.id)return;closeDlg();save(it.id,{deleted_at:new Date().toISOString()},null).then(()=>toast(`${it.key} deleted`,()=>save(it.id,{deleted_at:null},`${it.key} restored`)))};
 $("#addBtn").onclick=()=>openNew(null);
 $("#addField").onclick=()=>{$("#fFields").insertAdjacentHTML("beforeend",fieldRow("",""));$("#fFields .kv:last-child .fk").focus()};
 $("#dlg").addEventListener("click",async e=>{
   if(e.target.closest("[data-act=rmfield]")){e.target.closest(".kv").remove();return}
-  const o=e.target.closest("[data-open]");if(o){const id=o.dataset.open;closeDlg();openItem(id);return}
+  const o=e.target.closest("[data-open]");if(o){openItem(o.dataset.open);return}
   const f=e.target.closest("[data-file]");if(f){const a=detail.attachments.find(x=>x.id===f.dataset.file);if(!a)return;
     const w=window.open("","_blank");const {data,error}=await sb.storage.from("attachments").createSignedUrl(a.path,300,{download:false});
     if(error||!data?.signedUrl){w&&w.close();fail(error||{},"The file couldn't be opened.");return}
@@ -768,7 +779,7 @@ function subscribe(){
     const n=pl.new;if(!n||!n.id)return;
     if(queue.has(n.id)&&items.get(n.id)?.updated_at>n.updated_at)return;
     if(n.deleted_at)items.delete(n.id);else if(loaded.has(n.space_id))items.set(n.id,Object.fromEntries(ITEM_COLS.split(",").map(k=>[k,n[k]])));
-    if(!editing)render();else renderDetail();
+    render();if(editing)renderDetail();
   }).subscribe();
 }
 function subscribeComments(itemId){
