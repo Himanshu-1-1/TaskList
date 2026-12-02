@@ -3,7 +3,8 @@
 //
 //   node scripts/make_snapshot.mjs <docs.json> <out.sealed.json> "<last refreshed text>"
 //
-// <docs.json> is a JSON array of the board's "tasks" documents, each either a task object or {id, data}. Only the
+// <docs.json> is a JSON array of candidate tasks, each either a task object or {id, data}. `assignee` is a team first
+// name (hemang, mack, himanshu, shruti, bilal; anything else becomes himanshu). Only the
 // fields the page shows are kept (WHITELIST), every value is type-checked, links must be https, and the result is
 // sealed with scripts/seal_key.pub.pem through scripts/seal.mjs, so nothing readable ever reaches a branch.
 import { execFileSync } from 'node:child_process';
@@ -22,6 +23,7 @@ if (!inPath || !outPath) fail('usage: node scripts/make_snapshot.mjs <docs.json>
 
 const STATUS = new Set(['todo', 'doing', 'blocked', 'done']);
 const SOURCES = new Set(['Meeting', 'Dashboard', 'Jira', 'Telegram', 'Chief of Staff', 'Manual']);
+const TEAM = new Set(['hemang', 'mack', 'himanshu', 'shruti', 'bilal']);
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const str = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
 const date = (v) => (typeof v === 'string' && DATE.test(v) ? v : null);
@@ -49,6 +51,7 @@ for (const doc of docs) {
   tasks.push({
     id,
     title,
+    assignee: TEAM.has(String(t.assignee || '').toLowerCase()) ? String(t.assignee).toLowerCase() : 'himanshu',
     source: SOURCES.has(t.source) ? t.source : 'Manual',
     status: STATUS.has(t.status) ? t.status : 'todo',
     priority,

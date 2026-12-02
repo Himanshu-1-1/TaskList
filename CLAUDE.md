@@ -14,7 +14,8 @@ The team's work board (replaces Jira for TLS Tasks, Quick Tasks and Candidate) o
 - `publish.yml`: deploys `site/` on push to main (push does not auto-trigger here; dispatch it).
 - `jira-import.yml`: one-time, re-runnable Jira import (`JIRA_API_TOKEN`, `SUPABASE_SERVICE_KEY` secrets). Items rewrite only when Jira changed them; board ranks and deletions are kept.
 - Views per space: Summary, Board (grouping, folded done columns), List, Calendar, Timeline; cross-space filter list with saved filters (`filters`, `filter_stars`; seed in `supabase/seed_filters.sql`).
-- `ingest.yml`: hourly; applies Himanshu's daily feed (`tasks-snapshot` branch, sealed) as new TLS Tasks items assigned to him.
+- `ingest.yml`: hourly; applies the team's daily feed (`tasks-snapshot` branch, sealed) as new TLS Tasks items, each assigned to the team member the intake names (`assignee`: hemang, mack, himanshu, shruti, bilal). The daily scheduled task "Team task feed daily refresh" builds that intake.
+- "For you" in the sidebar is each signed-in person's page: their open items across all spaces, grouped by source (feed `fields.Source`, Jira import, added on the board).
 - Dispatch: `gh api -X POST repos/Himanshu-1-1/tasklist/actions/workflows/<file>/dispatches -f ref=main`.
 
 ## Commands

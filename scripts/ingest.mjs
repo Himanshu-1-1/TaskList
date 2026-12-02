@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Applies the daily Claude intake (Himanshu's feed: meetings, dashboard work, Telegram, Chief of Staff) to the team
-// board. New tasks land in TLS Tasks, assigned to Himanshu, at the bottom of their column.
+// board. New tasks land in TLS Tasks at the bottom of their column, assigned to the team member the intake names
+// (hemang, mack, himanshu, shruti or bilal; Himanshu when it names nobody).
 //
 //   SUPABASE_URL=... SUPABASE_SERVICE_KEY=... MAIL_KEY=... node scripts/ingest.mjs tasks.sealed.json
 //
@@ -86,7 +87,8 @@ const byName = (n) => statuses.find((s) => s.name.toLowerCase() === n)?.id;
 const firstOf = (cat) => statuses.find((s) => s.category === cat)?.id;
 const STATUS = { todo: byName('to do') || firstOf('todo'), doing: byName('in progress') || firstOf('doing'), blocked: byName('hold/impediment') || firstOf('doing'), done: byName('done') || firstOf('done') };
 const taskType = (types.find((t) => t.name.toLowerCase() === 'task') || types.find((t) => t.level === 0) || types[0]).id;
-const himanshu = (await api('GET', 'people?select=id&name_key=eq.himanshu&limit=1'))[0]?.id || null;
+const team = new Map((await api('GET', 'people?select=id,name_key&name_key=in.(hemang,mack,himanshu,shruti,bilal)')).map((p) => [p.name_key, p.id]));
+const assigneeOf = (t) => team.get(String(t.assignee || '').toLowerCase()) || team.get('himanshu') || null;
 
 const items = await all('items?select=id,space_id,key,title,source,source_ids,status_id,priority,due_date,rank,deleted_at&order=id');
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -115,7 +117,7 @@ const adds = fresh.map(({ t, ids }, n) => ({
   description: t.notes ? String(t.notes).slice(0, 100000) : null,
   status_id: STATUS[t.status] || STATUS.todo,
   priority: [1, 2, 3].includes(Number(t.priority)) ? Number(t.priority) : 3,
-  assignee_id: himanshu,
+  assignee_id: assigneeOf(t),
   due_date: t.due || null,
   rank: ranks[n],
   fields: Object.fromEntries([['Source', t.source], ['From', t.from_label], ['Link', t.from_url]].filter(([, v]) => v)),

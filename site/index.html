@@ -466,7 +466,7 @@ html.light{color-scheme:light;--bg:#F3F5FA;--ink:#1B2140;--mute:#5B6480;--line:r
 {
 const SUPABASE_URL="https://vgiwspfufdsggceiwbdn.supabase.co";
 const SUPABASE_KEY="sb_publishable_G7_QqUEpNOoSj7QqARAFDg_kdtWq3AM";
-const ITEM_COLS="id,space_id,number,key,type_id,parent_id,title,status_id,priority,assignee_id,reporter_id,departments,due_date,start_date,rank,resolved_at,updated_at,created_at,source,deleted_at";
+const ITEM_COLS="id,space_id,number,key,type_id,parent_id,title,status_id,priority,assignee_id,reporter_id,departments,due_date,start_date,rank,resolved_at,updated_at,created_at,source,source_ids,deleted_at,fields";
 const PRI={1:["Highest","var(--coral)"],2:["High","#F07A3A"],3:["Medium","var(--royal)"],4:["Low","var(--bright)"],5:["Lowest","#7C86A6"]};
 const AVC=["#E84040","#2B6FD4","#3AACF0","#8B2252","#D97706","#0F9D76","#7C3AED"];
 const DIGITS="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
@@ -535,7 +535,7 @@ function renderSide(){
   const isDef=k=>mode==="filter"&&cur?.kind==="def"&&cur.key===k,isSaved=id=>mode==="filter"&&cur?.kind==="saved"&&cur.id===id;
   const byName=(a,b)=>a.name.localeCompare(b.name),starred=savedFilters.filter(f=>stars.has(f.id)).sort(byName),rest=savedFilters.filter(f=>!stars.has(f.id)).sort(byName);
   const sv=f=>nv("data-saved",f.id,f.name,isSaved(f.id),f.owner_id!==me?.id?`<small title="Saved by ${esc(P(f.owner_id)?.display_name||"a teammate")}">${esc(initials(P(f.owner_id)?.display_name))}</small>`:"");
-  $("#side").innerHTML=nv("data-def","mine","For you",isDef("mine"))+
+  $("#side").innerHTML=`<button class="nv" type="button" data-foryou="1" aria-current="${mode==="foryou"}"><span class="grow">For you</span></button>`+
     `<h3>Spaces</h3>`+spaces.map(s=>nv("data-space",s.id,s.name,mode==="space"&&s.id===space)).join("")+
     `<h3>Filters</h3>`+nv("data-def","search","Search work items",isDef("search"))+
     (starred.length?`<h3>Starred</h3>`+starred.map(sv).join(""):"")+
@@ -629,6 +629,31 @@ function renderSummary(){
   <section class="panel"><h3>Open work by priority</h3>${bars(prRows,open.length)}</section>
   <section class="panel"><h3>Open work by person</h3>${bars(wl,open.length)}</section></div>`;
 }
+const SRC_ORDER=["Meeting","Chief of Staff","Telegram","Dashboard","Jira","Added on the board"];
+const SRC_NOTE={"Meeting":"Action items from meeting transcripts","Chief of Staff":"Instructions and follow-ups picked up by the Chief of Staff bot","Telegram":"Requests from Telegram chats","Dashboard":"Dashboard maintenance","Jira":"Carried over from Jira","Added on the board":"Created here by the team"};
+function srcOf(i){if(i.source==="feed"){const v=i.fields?.Source;return SRC_ORDER.includes(v)&&v!=="Added on the board"?v:"Meeting"}return i.source==="jira"?"Jira":"Added on the board"}
+let fyMore=new Set(),fyDone=false;
+function renderForYou(){
+  if(!me){$("#main").innerHTML=`<p class="empty">Sign in to see your work.</p>`;return}
+  const t0=today(),t7=plusDays(7),now=Date.now(),cat=i=>S(i.status_id)?.category;
+  const mine=[...items.values()].filter(i=>!i.deleted_at&&i.assignee_id===me.id);
+  const open=mine.filter(i=>cat(i)!=="done"),recentDone=mine.filter(i=>cat(i)==="done"&&i.resolved_at&&now-Date.parse(i.resolved_at)<=7*864e5);
+  const fresh=open.filter(i=>i.source==="feed"&&now-Date.parse(i.created_at)<=2*864e5);
+  $("#stats").innerHTML=`<span><b>${open.length}</b>open for you</span>`;
+  const order=(a,b)=>a.priority-b.priority||(a.due_date||"9999").localeCompare(b.due_date||"9999")||byRank(a,b);
+  const sp=id=>spaces.find(x=>x.id===id)?.name||id;
+  const row=i=>{const st=S(i.status_id),done=st?.category==="done",late=i.due_date&&!done&&i.due_date<t0,f=i.fields||{};
+    const from=f.From?(typeof f.Link==="string"&&/^https:\/\/[^\s"'<>]+$/.test(f.Link)?`<a href="${esc(f.Link)}" target="_blank" rel="noopener noreferrer">${esc(f.From)}</a>`:esc(f.From)):"";
+    const opts=statuses.filter(x=>x.space_id===i.space_id).sort((a,b)=>a.position-b.position).map(x=>`<option value="${esc(x.id)}"${x.id===i.status_id?" selected":""}>${esc(x.name)}</option>`).join("");
+    return `<tr data-id="${esc(i.id)}" class="${done?"done":""}${editing?.id===i.id?" sel":""}" tabindex="0"><td class="n k">${esc(i.key)}</td><td class="t">${esc(i.title)}${from?`<br><span class="small">From ${from}</span>`:""}</td><td class="n small">${esc(sp(i.space_id))}</td><td class="n"><span class="pri" style="--p:${PRI[i.priority][1]}">${PRI[i.priority][0]}</span></td><td class="n"><select class="stsel" data-st="${esc(i.id)}" data-cat="${esc(st?.category||"todo")}" aria-label="Status of ${esc(i.key)}">${opts}</select></td><td class="n"><span class="due${late?" late":""}">${i.due_date?esc(fmtDate(i.due_date)):'<span class="small">None</span>'}</span></td></tr>`};
+  const table=(list,key)=>{const shown=fyMore.has(key)?list:list.slice(0,8);return `<div class="tablewrap" style="min-height:0;padding-bottom:4px"><table class="grid"><thead><tr><th scope="col">Key</th><th scope="col">Work</th><th scope="col">Space</th><th scope="col">Priority</th><th scope="col">Status</th><th scope="col">Due</th></tr></thead><tbody>${shown.map(row).join("")}</tbody></table>${list.length>shown.length?`<button class="btn ghost sm more" type="button" data-fymore="${esc(key)}">Show all ${list.length}</button>`:""}</div>`};
+  const groups=SRC_ORDER.map(k=>[k,open.filter(i=>srcOf(i)===k).sort(order)]).filter(g=>g[1].length);
+  const tile=(n,l,sub,q)=>`<button class="tile" type="button" data-q="${esc(JSON.stringify(q))}"><b>${n}</b>${esc(l)}<br><span>${esc(sub)}</span></button>`;
+  $("#main").innerHTML=`<div class="fhead" style="margin-bottom:12px"><h2>For you</h2><span class="note">${esc(me.display_name)} · everything assigned to you, by where it came from</span></div>
+  <div class="tiles">${tile(open.length,"open","assigned to you",{assignee:"me",res:"open"})}${tile(open.filter(i=>i.due_date&&i.due_date>=t0&&i.due_date<=t7).length,"due soon","in the next 7 days",{assignee:"me",res:"open",due:"7"})}${tile(open.filter(i=>i.due_date&&i.due_date<t0).length,"overdue","open and past due",{assignee:"me",res:"open",due:"overdue"})}${tile(fresh.length,"new from the daily feed","in the last 2 days",{assignee:"me",res:"open",created:"1"})}${tile(recentDone.length,"done","in the last 7 days",{assignee:"me",res:"done",resolved:"7"})}</div>
+  ${groups.map(([k,list])=>`<section class="panel" style="margin-top:12px"><h3>${esc(k)} <span class="small">· ${list.length} open · ${esc(SRC_NOTE[k])}</span></h3>${table(list,k)}</section>`).join("")||`<p class="empty">Nothing open is assigned to you. Nice.</p>`}
+  <section class="panel" style="margin:12px 0 40px"><h3><button class="btn ghost sm" type="button" data-fydone aria-expanded="${fyDone}">${fyDone?"Hide":"Show"} what you finished this week (${recentDone.length})</button></h3>${fyDone?table(recentDone.sort((a,b)=>(b.resolved_at||"").localeCompare(a.resolved_at||"")),"__done"):""}</section>`;
+}
 function chipHTML(i){const done=S(i.status_id)?.category==="done";return `<div class="chipx${done?" done":""}${!done&&i.due_date&&i.due_date<today()?" late":""}" draggable="true" tabindex="0" role="button" data-id="${esc(i.id)}" title="${esc(i.key+" "+i.title)}"><span class="k">${esc(i.key)}</span><span class="t">${esc(i.title)}</span></div>`}
 function renderCalendar(){
   if(!calMonth){const d=new Date();calMonth=new Date(d.getFullYear(),d.getMonth(),1)}
@@ -686,8 +711,9 @@ function renderStats(){
 }
 function render(){
   if(!space){$("#main").innerHTML="";return}
-  renderSide();const fm=mode==="filter";$(".tools").hidden=fm;$("#fbar").hidden=!fm;
+  renderSide();const fm=mode==="filter",fy=mode==="foryou";$(".tools").hidden=fm||fy;$("#fbar").hidden=!fm;
   if(fm){renderFilter();return}
+  if(fy){renderForYou();return}
   renderTools();renderStats();
   document.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===view)));
   if(view==="summary"){renderSummary();return}
@@ -752,6 +778,8 @@ $("#main").addEventListener("drop",e=>{
 });
 $("#main").addEventListener("click",e=>{
   const fb=e.target.closest("[data-fold]");if(fb){toggleFold(fb.dataset.fold);return}
+  const fm=e.target.closest("[data-fymore]");if(fm){fyMore.add(fm.dataset.fymore);render();return}
+  if(e.target.closest("[data-fydone]")){fyDone=!fyDone;render();return}
   const ad=e.target.closest("[data-addin]");if(ad){openNew(ad.dataset.addin);return}
   const tq=e.target.closest("[data-q]");if(tq){openFilter({kind:"adhoc",q:JSON.parse(tq.dataset.q)});return}
   const cb=e.target.closest("[data-cal]");if(cb){const k=cb.dataset.cal;if(k==="un")showUnsched=!showUnsched;else if(k==="today"){const d=new Date();calMonth=new Date(d.getFullYear(),d.getMonth(),1)}else calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+(k==="next"?1:-1),1);calAll="";render();return}
@@ -776,8 +804,8 @@ $("#main").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.target.closest(
 $("#main").addEventListener("change",e=>{const s=e.target.closest("[data-st]");if(!s)return;const it=items.get(s.dataset.st);if(it&&it.status_id!==s.value)save(it.id,{status_id:s.value},`${it.key} moved to ${S(s.value)?.name||""}`)});
 $("#side").addEventListener("click",e=>{
   if(e.target.closest("[data-toggle=defs]")){defsShut=!defsShut;try{localStorage.setItem("tl-defs",defsShut?"0":"1")}catch(err){}renderSide();return}
-  const b=e.target.closest("[data-space],[data-def],[data-saved]");if(!b)return;
-  if(b.dataset.space)switchSpace(b.dataset.space);else if(b.dataset.def)openFilter({kind:"def",key:b.dataset.def});else openFilter({kind:"saved",id:b.dataset.saved});
+  const b=e.target.closest("[data-space],[data-def],[data-saved],[data-foryou]");if(!b)return;
+  if(b.dataset.foryou){mode="foryou";cur=null;fyMore=new Set();render()}else if(b.dataset.space)switchSpace(b.dataset.space);else if(b.dataset.def)openFilter({kind:"def",key:b.dataset.def});else openFilter({kind:"saved",id:b.dataset.saved});
   if(innerWidth<=900)document.body.classList.add("noside")});
 const paintTheme=()=>{$("#themeBtn").setAttribute("aria-checked",String(!document.documentElement.classList.contains("light")))};paintTheme();
 $("#themeBtn").onclick=()=>{const l=document.documentElement.classList.toggle("light");try{localStorage.setItem("tl-theme",l?"light":"dark")}catch(e){}paintTheme()};
