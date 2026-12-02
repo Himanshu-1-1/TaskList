@@ -232,7 +232,7 @@ dialog.pane .acts{position:sticky;bottom:-20px;background:#101742;padding:10px 0
 .day.today .dn{background:var(--bright);color:#0C1230;font-weight:700}
 .day.over{outline:2px dashed rgba(127,208,255,.7);outline-offset:-2px}
 .chipx{display:flex;gap:6px;align-items:center;padding:2px 6px;border-radius:6px;background:#1B2552;border:1px solid rgba(255,255,255,.09);font-size:12px;cursor:grab;overflow:hidden;white-space:nowrap}
-.chipx .k{font-size:11.5px}.chipx .t{overflow:hidden;text-overflow:ellipsis}
+.chipx .k{font-size:11.5px;flex:none}.chipx .t{overflow:hidden;text-overflow:ellipsis}
 .chipx.done{opacity:.6}.chipx.done .t{text-decoration:line-through}.chipx.late{border-color:rgba(255,127,168,.65)}
 .chipx.dragging{opacity:.35}
 .unsched{flex:0 0 250px;max-height:calc(100vh - 230px);overflow-y:auto;padding:10px;border-radius:12px;background:rgba(9,14,40,.62);border:1px solid rgba(255,255,255,.08);display:grid;gap:6px;align-content:start}
@@ -589,8 +589,8 @@ function renderCalendar(){
 function renderTimeline(){
   const SC={weeks:[24,-21,90],months:[6,-45,270],quarters:[2,-120,720]}[tlScale],px=SC[0],s0=new Date();s0.setHours(0,0,0,0);s0.setDate(s0.getDate()+SC[1]);
   const days=SC[2]-SC[1],W=days*px,x=ds=>{const [y,m,d]=ds.split("-").map(Number);return Math.round((new Date(y,m-1,d)-s0)/864e5)*px},t0=today();
-  const dk=i=>i.start_date||i.due_date||"";
-  const list=filtered().sort((a,b)=>(!!dk(b)-!!dk(a))||(dk(a)<dk(b)?-1:dk(a)>dk(b)?1:byRank(a,b))),rows=list.slice(0,listShown);
+  const dk=i=>i.start_date||i.due_date||"",vis=i=>{const a=dk(i);return a&&x(i.due_date||a)+px>0&&x(a)<W?1:0};
+  const list=filtered().sort((a,b)=>(vis(b)-vis(a))||(!!dk(b)-!!dk(a))||(dk(a)<dk(b)?-1:dk(a)>dk(b)?1:byRank(a,b))),rows=list.slice(0,listShown);
   let head="";for(let d=new Date(s0.getFullYear(),s0.getMonth()+1,1);;d=new Date(d.getFullYear(),d.getMonth()+1,1)){const xx=x(iso(d));if(xx>=W)break;
     if(tlScale!=="quarters"||d.getMonth()%3===0)head+=`<span class="tlm" style="left:${xx}px">${esc(tlScale==="quarters"?"Q"+(d.getMonth()/3+1)+" "+d.getFullYear():d.toLocaleDateString("en-US",{month:"short",year:d.getMonth()===0?"numeric":undefined}))}</span>`}
   const now=`<span class="tlnow" style="left:${-SC[1]*px}px"></span>`;
@@ -648,7 +648,7 @@ function render(){
     }).join("");
     const gk=i=>group==="assignee"?(P(i.assignee_id)?.display_name||"Unassigned"):group==="dept"?((i.departments||[])[0]||"No department"):PRI[i.priority][0];
     const gm=new Map();if(group==="none")gm.set("",list);else list.forEach(i=>{const k=gk(i);gm.has(k)||gm.set(k,[]);gm.get(k).push(i)});
-    const order=group==="priority"?[1,2,3,4,5].map(n=>PRI[n][0]).filter(k=>gm.has(k)):[...gm.keys()].sort((a,b)=>/^(Unassigned|No department)$/.test(a)-/^(Unassigned|No department)$/.test(b)||a.localeCompare(b));
+    const order=group==="priority"?[1,2,3,4,5].map(n=>PRI[n][0]).filter(k=>gm.has(k)):[...gm.keys()].filter(k=>gm.get(k).some(i=>S(i.status_id)?.category!=="done")).sort((a,b)=>/^(Unassigned|No department)$/.test(a)-/^(Unassigned|No department)$/.test(b)||a.localeCompare(b));
     $("#main").innerHTML=order.map(k=>(k?`<h3 class="swim">${esc(k)} <small>${gm.get(k).length}</small></h3>`:"")+`<div class="board${group==="none"?"":" grouped"}">${lanes(gm.get(k))}</div>`).join("")||`<p class="empty">Nothing matches these filters.</p>`;
   }else{
     $("#main").innerHTML=listHTML(list);
