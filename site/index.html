@@ -321,6 +321,8 @@ let sb=null,me=null,people=new Map(),spaces=[],statuses=[],types=[],items=new Ma
 let space=null,view="board",query="",who="all",dept="All",showSubs=false,doneShown=15,listShown=200,sortKey="rank",sortDir=1;
 let editing=null,detail=null,undo=null,dragId=null,channel=null,cmtChannel=null;
 const queue=new Map();
+const TEAM=["hemang","mack","himanshu","shruti","bilal"];
+const isTeam=p=>(!!p.user_id&&p.role!=="none")||TEAM.includes(p.name_key);
 const BLANK={q:"",space:"",assignee:"",type:"",status:"",res:"",dept:"",pri:"",rep:"",created:"",updated:"",resolved:"",viewed:false};
 const DEFS=[["search","Search work items",{}],["mine","My open work items",{assignee:"me",res:"open"}],["reported","Reported by me",{rep:"me"}],["all","All work items",{}],["open","Open work items",{res:"open"}],["done","Done work items",{res:"done"}],["viewed","Viewed recently",{viewed:true}],["created","Created recently",{created:"7"}],["resolved","Resolved recently",{resolved:"7"}],["updated","Updated recently",{updated:"7"}]];
 let mode="space",F={...BLANK},cur=null,savedFilters=[],stars=new Set(),moreOpen=false,views={},viewed=[];
@@ -394,7 +396,7 @@ function renderFilter(){
   const all=[...items.values()].filter(i=>!i.deleted_at),inSp=x=>!F.space||x.space_id===F.space,uniq=a=>[...new Set(a)];
   setOpts("#xSpace",[["","All spaces"],...spaces.map(s=>[s.id,s.name])],F.space);F.space=$("#xSpace").value;
   const asg=new Set(all.map(i=>i.assignee_id).filter(Boolean));
-  setOpts("#xAssignee",[["","Any assignee"],["me","Assigned to me"],["none","Unassigned"],...[...people.values()].filter(p=>p.user_id||asg.has(p.id)).sort((a,b)=>(!!b.user_id-!!a.user_id)||a.display_name.localeCompare(b.display_name)).map(p=>[p.id,p.display_name])],F.assignee);
+  setOpts("#xAssignee",[["","Any assignee"],["me","Assigned to me"],["none","Unassigned"],...[...people.values()].filter(isTeam).sort((a,b)=>(!!b.user_id-!!a.user_id)||a.display_name.localeCompare(b.display_name)).map(p=>[p.id,p.display_name])],F.assignee);
   setOpts("#xType",[["","Any type"],...uniq(types.filter(inSp).map(t=>t.name)).sort().map(n=>[n,n])],F.type);
   setOpts("#xStatus",[["","Any status"],...uniq(statuses.filter(inSp).sort((a,b)=>a.position-b.position).map(s=>s.name)).map(n=>[n,n])],F.status);
   setOpts("#xRes",[["","Any resolution"],["open","Unresolved"],["done","Resolved"]],F.res);
@@ -439,7 +441,7 @@ async function loadFilters(){
 function renderTools(){
   const sel=$("#who"),cur=who;
   const assigned=new Set(live().map(i=>i.assignee_id).filter(Boolean));
-  const ppl=[...people.values()].filter(p=>p.user_id||assigned.has(p.id)).sort((a,b)=>(!!b.user_id-!!a.user_id)||a.display_name.localeCompare(b.display_name));
+  const ppl=[...people.values()].filter(isTeam).sort((a,b)=>(!!b.user_id-!!a.user_id)||a.display_name.localeCompare(b.display_name));
   sel.innerHTML=`<option value="all">Everyone</option><option value="me">Assigned to me</option><option value="none">Unassigned</option>`+ppl.map(p=>`<option value="${esc(p.id)}">${esc(p.display_name)}</option>`).join("");
   sel.value=[...sel.options].some(o=>o.value===cur)?cur:"all";who=sel.value;
   const counts={};live().forEach(i=>(i.departments||[]).forEach(d=>counts[d]=(counts[d]||0)+1));
@@ -560,7 +562,7 @@ function fillSelects(spaceId,it){
   const sts=statuses.filter(s=>s.space_id===spaceId).sort((a,b)=>a.position-b.position);
   $("#fStatus").innerHTML=sts.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");
   $("#fType").innerHTML=types.filter(t=>t.space_id===spaceId).sort((a,b)=>b.level-a.level).map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("");
-  const ppl=[...people.values()].filter(p=>p.user_id||p.id===it?.assignee_id).sort((a,b)=>a.display_name.localeCompare(b.display_name));
+  const ppl=[...people.values()].filter(p=>isTeam(p)||p.id===it?.assignee_id).sort((a,b)=>a.display_name.localeCompare(b.display_name));
   $("#fAssignee").innerHTML=`<option value="">Unassigned</option>`+ppl.map(p=>`<option value="${esc(p.id)}">${esc(p.display_name)}${p.user_id?"":" (no login)"}</option>`).join("");
 }
 function fieldRow(k,v){return `<div class="kv"><input class="fk" value="${esc(k)}" maxlength="80" aria-label="Field name"><input class="fv" value="${esc(v)}" maxlength="5000" aria-label="Field value"><button class="btn ghost sm" type="button" data-act="rmfield" aria-label="Remove field">Remove</button></div>`}
@@ -705,7 +707,7 @@ $("#attFile").addEventListener("change",async e=>{
 
 /* Team (admin) */
 async function openTeam(){
-  const {data,error}=await sb.from("people").select("id,display_name,email,role,user_id").order("display_name");if(error){fail(error);return}
+  const {data,error}=await sb.from("people").select("id,display_name,email,role,user_id,name_key").order("display_name");if(error){fail(error);return}
   data.forEach(p=>people.set(p.id,p));
   const withLogin=data.filter(p=>p.user_id),noLogin=data.filter(p=>!p.user_id);
   $("#teamList").innerHTML=withLogin.map(p=>`<div class="row">${avatar(p.id)}<span class="grow">${esc(p.display_name)}<br><span class="small">${esc(p.email||"")}</span></span>
@@ -743,7 +745,7 @@ async function switchSpace(id){
 }
 async function loadAll(){
   const [p,s,st,t]=await Promise.all([
-    sb.from("people").select("id,display_name,email,role,user_id"),
+    sb.from("people").select("id,display_name,email,role,user_id,name_key"),
     sb.from("spaces").select("id,name,position").order("position"),
     sb.from("statuses").select("id,space_id,name,category,position"),
     sb.from("work_types").select("id,space_id,name,level")
