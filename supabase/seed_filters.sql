@@ -18,4 +18,9 @@ insert into public.filter_stars (filter_id, person_id)
 select x.id, p.id from public.filters x cross join public.people p
 where x.name = 'MARKETING-ONGOING' and p.name_key in ('hemang', 'mack', 'himanshu', 'shruti', 'bilal')
 on conflict do nothing;
+-- One filter per department in use (open tasks with that department).
+insert into public.filters (owner_id, name, query)
+select (select id from public.people where name_key = 'hemang'), d || '-LABEL', jsonb_build_object('res', 'open', 'type', 'Task', 'dept', d)
+from (select distinct unnest(departments) as d from public.items where deleted_at is null) x
+where length(d) <= 70 and not exists (select 1 from public.filters f where f.name = d || '-LABEL');
 select name, query from public.filters order by name;
